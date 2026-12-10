@@ -1,0 +1,1520 @@
+theory Thesis1_PQC_PnC_Full begin
+
+// Function signature and definition of the equational theory E
+
+functions: AuthOK/0, CertInstall/0, ChargeService/0, Dilithium/0,
+           Kyber/0, OK/0, ReceiptOK/0, fst/1, h1/1, kdf/2, kem_dec/3, kem_enc/3,
+           kem_pk/2, pair/2, pqc_pk/2, pqc_sign/3, pqc_verify/4, sdec/2, senc/2,
+           snd/1, true/0
+equations:
+    fst(<x.1, x.2>) = x.1,
+    kem_dec(alg, kem_enc(alg, kem_pk(alg, sk), m), sk) = m,
+    pqc_verify(alg, pqc_sign(alg, m, sk), m, pqc_pk(alg, sk)) = true,
+    sdec(k, senc(k, m)) = m,
+    snd(<x.1, x.2>) = x.2
+
+heuristic: I
+
+restriction Equality:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  // safety formula
+
+restriction OnlyOnce:
+  "∀ #i #j x. ((OnlyOnce( x ) @ #i) ∧ (OnlyOnce( x ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+rule AddAlg_Dilithium:
+   [ ]
+  --[ OnlyOnce( <$Entity, Dilithium> ) ]->
+   [ !ConfiguredAlg( $Entity, Dilithium ) ]
+
+rule RevokeAlg:
+   [ !ConfiguredAlg( $Entity, Alg ) ]
+  --[ E_RevokedAlg( $Entity, Alg ), RevocationTime( $Entity, Alg ) ]->
+   [ !InsecureAlg( $Entity, Alg ) ]
+
+restriction SecureAlg:
+  "∀ entity alg #i #j.
+    ((R_SecureAlg( entity, alg ) @ #i) ∧
+     (E_RevokedAlg( entity, alg ) @ #j)) ⇒
+    (#i < #j)"
+  // safety formula
+
+rule V2G_CA_Init:
+   [ Fr( ~v2g_ca_priv ), !ConfiguredAlg( $V2G, Dilithium ) ]
+  --[
+  // OnlyOnce( <'V2G_CA_Init', $V2G, Dilithium> ),
+  R_SecureAlg( $V2G, Dilithium ), Create_v2g_ca( ),
+  OnlyOnce_Correctness( 'Create_v2g_ca' )
+  ]->
+   [
+   !V2G_Ca_priv_key( $V2G, Dilithium, ~v2g_ca_priv ),
+   !V2G_Ca_pub_key( $V2G, Dilithium, pqc_pk(Dilithium, ~v2g_ca_priv) ),
+   Out( <$V2G, Dilithium, pqc_pk(Dilithium, ~v2g_ca_priv)> )
+   ]
+
+rule V2G_CA_KeyReveal:
+   [ !V2G_Ca_priv_key( entity, alg, key ) ]
+  --[ KeyReveal( 'V2G_CA_KeyReveal', entity, alg ) ]->
+   [ Out( key ) ]
+
+rule CPS_CA_Init:
+   [ Fr( ~cps_ca_priv ), Fr( ~cps_kem_priv ), !ConfiguredAlg( $CPS, Dilithium ) ]
+  --[
+  OnlyOnce( <'CPS_CA_Init', $CPS, Dilithium> ),
+  R_SecureAlg( $CPS, Dilithium ), Create_cps_ca( ),
+  OnlyOnce_Correctness( 'Create_cps_ca' )
+  ]->
+   [
+   !CPS_Ca_priv_key( $CPS, Dilithium, ~cps_ca_priv ),
+   !CPS_Ca_pub_key( $CPS, Dilithium, pqc_pk(Dilithium, ~cps_ca_priv) ),
+   // root-delegated installation key eMSP^ai (Eq. 34), held by the provisioning backend
+   !CPS_Inst_KEM_Sk( $CPS, ~cps_kem_priv ),
+   !CPS_Inst_KEM_Pk( $CPS, kem_pk(Kyber, ~cps_kem_priv) ),
+   Out( <$CPS, Dilithium, pqc_pk(Dilithium, ~cps_ca_priv), kem_pk(Kyber, ~cps_kem_priv)> )
+   ]
+
+rule CPS_CA_KeyReveal:
+   [ !CPS_Ca_priv_key( entity, alg, key ) ]
+  --[ KeyReveal( 'CPS_CA_KeyReveal', entity, alg ) ]->
+   [ Out( key ) ]
+
+rule CPS_Inst_KEM_KeyReveal:
+   [ !CPS_Inst_KEM_Sk( entity, key ) ]
+  --[ KeyReveal( 'CPS_Inst_KEM_KeyReveal', entity, Kyber ) ]->
+   [ Out( key ) ]
+
+rule EMSP_CA_Init:
+   [ Fr( ~emsp_ca_priv ), !ConfiguredAlg( $EMSP, Dilithium ) ]
+  --[
+  OnlyOnce( <'EMSP_CA_Init', $EMSP, Dilithium> ),
+  R_SecureAlg( $EMSP, Dilithium ), Create_emsp_ca( ),
+  OnlyOnce_Correctness( 'Create_emsp_ca' )
+  ]->
+   [
+   !EMSP_Ca_priv_key( $EMSP, Dilithium, ~emsp_ca_priv ),
+   !EMSP_Ca_pub_key( $EMSP, Dilithium, pqc_pk(Dilithium, ~emsp_ca_priv) ),
+   Out( <$EMSP, Dilithium, pqc_pk(Dilithium, ~emsp_ca_priv)> )
+   ]
+
+rule EMSP_CA_KeyReveal:
+   [ !EMSP_Ca_priv_key( entity, alg, key ) ]
+  --[ KeyReveal( 'EMSP_CA_KeyReveal', entity, alg ) ]->
+   [ Out( key ) ]
+
+rule OEM_CA_Init:
+   [ Fr( ~oem_ca_priv ), !ConfiguredAlg( $OEM, Dilithium ) ]
+  --[
+  // OnlyOnce( <'OEM_CA_Init', $OEM, Dilithium> ),
+  R_SecureAlg( $OEM, Dilithium ), Create_oem_ca( ),
+  OnlyOnce_Correctness( 'Create_oem_ca' )
+  ]->
+   [
+   !OEM_Ca_priv_key( $OEM, Dilithium, ~oem_ca_priv ),
+   !OEM_Ca_pub_key( $OEM, Dilithium, pqc_pk(Dilithium, ~oem_ca_priv) ),
+   Out( <$OEM, Dilithium, pqc_pk(Dilithium, ~oem_ca_priv)> )
+   ]
+
+rule OEM_CA_KeyReveal:
+   [ !OEM_Ca_priv_key( entity, alg, key ) ]
+  --[ KeyReveal( 'OEM_CA_KeyReveal', entity, alg ) ]->
+   [ Out( key ) ]
+
+rule ProvisioningCert_KeyReveal:
+   [ !EV_Prov_Link( $EVname, pc_ident, pc_cert, pc_key, pc_pub ), !EV_Identity( $EVname, emaid ) ]
+  --[ KeyReveal( 'PC_KeyReveal', pc_ident, Dilithium ), KeyReveal( 'PC_KeyReveal', emaid, Dilithium ) ]->
+   [ Out( pc_key ) ]
+
+rule Init_EV_Identity:
+   [ Fr( ~emaid ), !EV_Prov_Credentials( ~pc_id, <<OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, pqc_sign(Dilithium, <OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, oem_sk)>, ~pc_priv, pqc_pk(Dilithium, ~pc_priv) ) ]
+  --[
+  OnlyOnce( <'Init_EV_Identity', $PCID> ), OnlyOnce( <'Prov_Bind', ~pc_id> ), Create_ev_id( ), Src_Out_Contract( h1(~emaid), ~emaid, <<OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, pqc_sign(Dilithium, <OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, oem_sk)> ), Secret_EMAID( $PCID, ~emaid ),
+  OnlyOnce_Correctness( 'Create_ev_id' )
+  ]->
+   [
+   !EV_Identity( $PCID, ~emaid ),
+   !EV_Prov_Link( $PCID, ~pc_id, <<OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, pqc_sign(Dilithium, <OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, oem_sk)>, ~pc_priv, pqc_pk(Dilithium, ~pc_priv) ),
+   // the eMSP's contract record: H1(eMAID) -> eMAID (Eq. 38) and the enrolled provisioning certificate
+   !EMSP_Contract( h1(~emaid), ~emaid, <<OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, pqc_sign(Dilithium, <OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, oem_sk)> )
+   ]
+
+rule Init_SECC_and_Cert:
+   [
+   Fr( ~secc_sig_priv ), Fr( ~secc_kem_priv ),
+   !V2G_Ca_priv_key( $V2G, Dilithium, ~v2g_ca_priv ),
+   !V2G_Ca_pub_key( $V2G, Dilithium, v2g_ca_pub )
+   ]
+  --[
+  SigMade( <'SECC_cert', $CPID, Dilithium, Kyber, pqc_pk(Dilithium, ~secc_sig_priv), kem_pk(Kyber, ~secc_kem_priv)>, ~v2g_ca_priv ),
+  OnlyOnce( <'Init_SECC', $CPID> ), R_SecureAlg( $CPID, Dilithium ),
+  R_SecureAlg( $CPID, Kyber ), Create_secc_cert( ),
+  OnlyOnce_Correctness( 'Create_secc_cert' )
+  ]->
+   [
+   !SECC_Sig_Sk( $CPID, ~secc_sig_priv ),
+   !SECC_Sig_Pk( $CPID, pqc_pk(Dilithium, ~secc_sig_priv) ),
+   !SECC_KEM_Sk( $CPID, ~secc_kem_priv ),
+   !SECC_KEM_Pk( $CPID, kem_pk(Kyber, ~secc_kem_priv) ),
+   !SECC_Cert( $CPID,
+               <
+                <'SECC_cert', $CPID, Dilithium, Kyber,
+                 pqc_pk(Dilithium, ~secc_sig_priv), kem_pk(Kyber, ~secc_kem_priv)>,
+                pqc_sign(Dilithium,
+                         <'SECC_cert', $CPID, Dilithium, Kyber,
+                          pqc_pk(Dilithium, ~secc_sig_priv), kem_pk(Kyber, ~secc_kem_priv)>,
+                         ~v2g_ca_priv)
+               >,
+               v2g_ca_pub
+   ),
+   Out( <'SECC_cert', $CPID,
+         <
+          <'SECC_cert', $CPID, Dilithium, Kyber,
+           pqc_pk(Dilithium, ~secc_sig_priv), kem_pk(Kyber, ~secc_kem_priv)>,
+          pqc_sign(Dilithium,
+                   <'SECC_cert', $CPID, Dilithium, Kyber,
+                    pqc_pk(Dilithium, ~secc_sig_priv), kem_pk(Kyber, ~secc_kem_priv)>,
+                   ~v2g_ca_priv)
+         >,
+         v2g_ca_pub>
+   )
+   ]
+
+rule SECC_Sig_KeyReveal:
+   [ !SECC_Sig_Sk( CPID, sk ) ]
+  --[ KeyReveal( 'SECC_Sig_KeyReveal', CPID, Dilithium ) ]->
+   [ Out( sk ) ]
+
+rule SECC_KEM_KeyReveal:
+   [ !SECC_KEM_Sk( CPID, sk ) ]
+  --[ KeyReveal( 'SECC_KEM_KeyReveal', CPID, Kyber ) ]->
+   [ Out( sk ) ]
+
+rule ChanOut_S:
+   [ Out_S( $A, $B, x ) ]
+  --[ ChanOut_S( $A, $B, x ) ]->
+   [ Sec( $A, $B, x ) ]
+
+rule ChanIn_S:
+   [ Sec( $A, $B, x ) ] --[ ChanIn_S( $A, $B, x ) ]-> [ In_S( $A, $B, x ) ]
+
+rule EMSP_RevokeContract:
+   [ !EMSP_StateCC( $EMSP, <<$EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, sig_emsp> ) ]
+  --[ ContractRevoked( cc_sig_pub ) ]->
+   [ ]
+
+rule V2G_RevokeSECC:
+   [ !SECC_Cert( $CPID, secc_cert, v2g_ca_pub ) ]
+  --[ SECCRevoked( $CPID ) ]->
+   [ ]
+
+restriction ValidContract:
+  "∀ x #i #j. ((CheckContract( x ) @ #i) ∧ (ContractRevoked( x ) @ #j)) ⇒ (#i < #j)"
+
+restriction ValidSECC:
+  "∀ x #i #j. ((CheckSECC( x ) @ #i) ∧ (SECCRevoked( x ) @ #j)) ⇒ (#i < #j)"
+
+rule EV_SupportedAppProtocolReq:
+   [ ]
+  --[
+  SupportedAppProtocolReq( ),
+  OnlyOnce_Correctness( 'SupportedAppProtocolReq' )
+  ]->
+   [
+   Out( <'SupportedAppProtocolReq', 'iso:15118-2', 'PQC', '1', '1'> ),
+   EV_SAP_Sent( $PCID )
+   ]
+
+rule CP_SupportedAppProtocolRes:
+   [ In( <'SupportedAppProtocolReq', 'iso:15118-2', 'PQC', '1', '1'> ) ]
+  --[
+  SupportedAppProtocolRes( ),
+  OnlyOnce_Correctness( 'SupportedAppProtocolRes' )
+  ]->
+   [ Out( <'SupportedAppProtocolRes', OK, '1'> ), CP_SAP_Done( $CPID ) ]
+
+rule EV_SessionSetupReq:
+   [ EV_SAP_Sent( $PCID ), In( <'SupportedAppProtocolRes', OK, '1'> ) ]
+  --[ EV_SessionSetupReq( ), OnlyOnce_Correctness( 'EV_SessionSetupReq' ) ]->
+   [
+   // SessionID '0' requests a new session (ISO 15118-2 SessionSetupReq)
+   Out( <'SessionSetupReq', '0', 'EVCCID'> ),
+   EV_SessSetup_Sent( $PCID )
+   ]
+
+rule CP_SessionSetupRes:
+   [ CP_SAP_Done( $CPID ), In( <'SessionSetupReq', '0', evccid> ), Fr( ~sid ) ]
+  --[ CP_SessionSetupRes( $CPID, ~sid ), OnlyOnce_Correctness( 'CP_SessionSetupRes' ) ]->
+   [
+   // the SECC assigns a fresh SessionID carried in every later message header
+   Out( <'SessionSetupRes', ~sid, 'OK_NewSessionEstablished', $CPID> ),
+   CP_Sess0( $CPID, ~sid )
+   ]
+
+rule EV_Register_Req:
+   [ Fr( ~ev_id_req ) ]
+  --[ EV_Register_Req( ), OnlyOnce_Correctness( 'EV_Register_Req' ) ]->
+   [
+   Out_S( $EV, $OEM, <'RegisterReq', ~ev_id_req> ),
+   EV_Reg_State0( $EV, ~ev_id_req )
+   ]
+
+rule OEM_Register_Res:
+   [
+   In_S( $EV, $OEM, <'RegisterReq', ev_id_req> ), Fr( ~pc_priv ),
+   !OEM_Ca_priv_key( $OEM, Dilithium, ~oem_ca_priv ),
+   Fr( ~pcid ) // Generates fresh nonce PCID
+   ]
+  --[
+  SigMade( <$OEM, ~pcid, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, ~oem_ca_priv ),
+  R_SecureAlg( $OEM, Dilithium ), Create_prov_cert( ),
+  OEM_Register_Res( ~pcid )
+  ]->
+   [
+   Out_S( $OEM, $EV,
+          <'RegisterRes', ~pcid,
+           <<$OEM, ~pcid, Dilithium, pqc_pk(Dilithium, ~pc_priv)>,
+            pqc_sign(Dilithium,
+                     <$OEM, ~pcid, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, ~oem_ca_priv)
+           >,
+           ~pc_priv, pqc_pk(Dilithium, ~pc_priv)>
+   )
+   ]
+
+  // loop breaker: [0]
+
+rule EV_Register_Complete:
+   [
+   In_S( $OEM, $EV, <'RegisterRes', ~pc_id, <<$OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, pqc_sign(Dilithium, <$OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, oem_sk)>, ~pc_priv, pqc_pk(Dilithium, ~pc_priv)> ),
+   EV_Reg_State0( $EV, ev_id_req )
+   ]
+  --[
+  EV_Register_Complete( ~pc_id ),
+  OnlyOnce_Correctness( 'EV_Register_Complete' )
+  ]->
+   [ !EV_Prov_Credentials( ~pc_id, <<$OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, pqc_sign(Dilithium, <$OEM, ~pc_id, Dilithium, pqc_pk(Dilithium, ~pc_priv)>, oem_sk)>, ~pc_priv, pqc_pk(Dilithium, ~pc_priv) ) ]
+
+rule EV_ServiceDetailReq_Charge:
+   [
+   EV_SessSetup_Sent( $PCID ),
+   In( <'SessionSetupRes', sid, 'OK_NewSessionEstablished', CPID> )
+   ]
+  --[
+  EV_ServiceDetailReq_Charge( ),
+  OnlyOnce_Correctness( 'EV_ServiceDetailReq_Charge' )
+  ]->
+   [
+   Out( <'ServiceDetailReq', sid, ChargeService, Kyber, Dilithium> ),
+   EV_Disc_Sent( $PCID, sid, CPID )
+   ]
+
+rule CP_ServiceDetailRes_Charge:
+   [
+   CP_Sess0( $CPID, sid ),
+   // AuthAlgs = EV.Algs n CP.Algs (Eq. 6)
+   In( <'ServiceDetailReq', sid, ChargeService, <Kyber, Dilithium>> ),
+   !SECC_Cert( $CPID, secc_cert, v2g_ca_pub )
+   ]
+  --[
+  CP_ServiceDetailRes_Charge( ),
+  OnlyOnce_Correctness( 'CP_ServiceDetailRes_Charge' )
+  ]->
+   [
+   Out( <'ServiceDetailRes', sid, ChargeService, <Kyber, Dilithium>, secc_cert,
+         v2g_ca_pub, $CPID>
+   ),
+   CP_Sess1( $CPID, sid )
+   ]
+
+rule EV_Verify_SECC_Cert:
+   [
+   EV_Disc_Sent( $PCID, sid, CPID ),
+   In( <'ServiceDetailRes', sid, ChargeService, <Kyber, Dilithium>,
+        <<'SECC_cert', CPID, Dilithium, Kyber, secc_sig_pub, secc_kem_pub>, pqc_sign(Dilithium, <'SECC_cert', CPID, Dilithium, Kyber, secc_sig_pub, secc_kem_pub>, k_secc_sig)>,
+        pqc_pk(Dilithium, k_secc_sig), CPID>
+   ),
+   // Validate_V2G_Root(SECC_cert), Eq. (7): only the V2G trust anchor is accepted
+   !V2G_Ca_pub_key( V2G, Dilithium, pqc_pk(Dilithium, k_secc_sig) )
+   ]
+  --[
+  SigUsed( <'SECC_cert', CPID, Dilithium, Kyber, secc_sig_pub, secc_kem_pub>, k_secc_sig ),
+  EV_Verify_SECC_Cert( ), CheckSECC( CPID ), EV_Accept_SECC( $PCID, CPID ), OnlyOnce_Correctness( 'EV_Verify_SECC_Cert' )
+  ]->
+   [ EV_State_Charge0( $PCID, sid, CPID, secc_sig_pub, secc_kem_pub, pqc_pk(Dilithium, k_secc_sig), V2G ) ]
+
+rule EV_ServiceDetailsReq_Install:
+   [
+   In( <'ServiceDetailRes', sid, ChargeService, <Kyber, Dilithium>, secc_cert,
+        v2g_ca_pub, CPID>
+   ),
+   !EV_Prov_Credentials( PCID, pc_cert, ~pc_priv, pc_pub )
+   ]
+  --[
+  EV_ServiceDetailsReq_Install( ),
+  OnlyOnce_Correctness( <'EV_ServiceDetailsReq', 'install'> )
+  ]->
+   [
+   Out( <'EV_ServiceDetailsReq', 'install', <Kyber, Dilithium>, h1(PCID)>
+   ),
+   EV_State_Install0( PCID, pc_cert, ~pc_priv, pc_pub )
+   ]
+
+rule CPS_ServiceDetailsRes:
+   [
+   In( <'CP_ServiceDetailsReq_Backend', 'install', <Kyber, Dilithium>,
+        $CPS, MaskedPCID>
+   ),
+   Fr( ~nonce_install ), Fr( ~timestamp_install ), Fr( ~CPS_SessionID )
+   ]
+  --[
+  R_SecureAlg( $CPS, Dilithium ), R_SecureAlg( $CPS, Kyber ),
+  CPS_ServiceDetailsRes( ),
+  OnlyOnce_Correctness( <'CPS_ServiceDetailsRes', 'install'> )
+  ]->
+   [
+   Out( <'CP_ServiceDetailsRes_Backend', 'install', <Kyber, Dilithium>,
+         ~nonce_install, ~timestamp_install, $CPS>
+   ),
+   !CPS_State1( $CPS, <Kyber, Dilithium>, MaskedPCID, ~nonce_install,
+                ~timestamp_install, ~CPS_SessionID
+   )
+   ]
+
+rule CP_Forward_ServiceDetails_to_Backend:
+   [ In( <'EV_ServiceDetailsReq', Type, Algs, MaskedPCID> ) ]
+  --[ Forward_ServiceDetails( ) ]->
+   [ Out( <'CP_ServiceDetailsReq_Backend', Type, Algs, $CPS, MaskedPCID> ) ]
+
+rule CP_Forward_ServiceDetailsRes_to_EV:
+   [ In( <'CP_ServiceDetailsRes_Backend', Type, Algs, Nonce, TS, $CPS> ) ]
+  --[ Forward_ServiceDetailsRes( ) ]->
+   [ Out( <'CP_ServiceDetailsRes', Type, Algs, Nonce, TS, $CPS> ) ]
+
+rule CP_Forward_CertInstallReq_to_Backend:
+   [ In( <<'CertInstallReq', CPS, C_inst>, Sig_inst, Sig_oem> ), !SECC_Cert( $CPID, secc_cert, v2g_ca_pub ) ]
+  --[ Forward_CertInstallReq( ) ]->
+   [
+   // M_inst = (C_inst, Sig_inst, Sig_OEM, SECC_cert), Eq. (36) with the provisioning signature
+   Out( <'CP_CertInstallReq_Backend', <'CertInstallReq', CPS, C_inst>, Sig_inst, Sig_oem, secc_cert> )
+   ]
+
+rule EV_CertInstallReq:
+   [
+   EV_State_Install0( PCIDp, pc_cert, ~pc_priv, pc_pub ),
+   In( <'CP_ServiceDetailsRes', 'install', <Kyber, Dilithium>,
+        nonce_install, timestamp_install, CPS> ),
+   !EV_Identity( $PCID, EMAID ),
+   !EV_Prov_Link( $PCID, PCIDp, pc_cert, ~pc_priv, pc_pub ),
+   !CPS_Inst_KEM_Pk( CPS, inst_kem_pub ),
+   Fr( ~cc_sig_priv ), Fr( ~cc_kem_priv ), Fr( ~T_ev )
+   ]
+  --[
+  SigMade( h1(kem_enc(Kyber, inst_kem_pub, <'P_inst', h1(EMAID), ~T_ev, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>)), ~cc_sig_priv ), SigMade( h1(kem_enc(Kyber, inst_kem_pub, <'P_inst', h1(EMAID), ~T_ev, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>)), ~pc_priv ),
+  R_SecureAlg( $PCID, Dilithium ), R_SecureAlg( $PCID, Kyber ),
+  EV_CertInstallReq( ), OnlyOnce_Correctness( 'EV_CertInstallReq' ),
+  Running_EV_Install( h1(EMAID), CPS, <pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)> )
+  ]->
+   [
+   // (C_inst, Sig_inst, Sig_OEM): Eqs. (33)-(35) plus the ISO 15118-2 provisioning signature
+   Out( <<'CertInstallReq', CPS, kem_enc(Kyber, inst_kem_pub, <'P_inst', h1(EMAID), ~T_ev, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>)>,
+         pqc_sign(Dilithium, h1(kem_enc(Kyber, inst_kem_pub, <'P_inst', h1(EMAID), ~T_ev, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>)), ~cc_sig_priv),
+         pqc_sign(Dilithium, h1(kem_enc(Kyber, inst_kem_pub, <'P_inst', h1(EMAID), ~T_ev, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>)), ~pc_priv)> ),
+   !EV_State_Install1( $PCID, EMAID, ~cc_sig_priv, ~cc_kem_priv, CPS, ~T_ev )
+   ]
+
+rule CPS_CertInstallRes:
+   [
+   In( <'CP_CertInstallReq_Backend',
+        <'CertInstallReq', $CPS, kem_enc(Kyber, kem_pk(Kyber, ~cps_kem_priv), <'P_inst', HID, T_ev, pqc_pk(Dilithium, k_sig_inst), cc_kem_pub>)>,
+        pqc_sign(Dilithium, h1(kem_enc(Kyber, kem_pk(Kyber, ~cps_kem_priv), <'P_inst', HID, T_ev, pqc_pk(Dilithium, k_sig_inst), cc_kem_pub>)), k_sig_inst), sig_oem, <<'SECC_cert', CPID, Dilithium, Kyber, secc_sig_pub, secc_kem_pub>, pqc_sign(Dilithium, <'SECC_cert', CPID, Dilithium, Kyber, secc_sig_pub, secc_kem_pub>, k_secc_sig)>> ),
+   !CPS_Inst_KEM_Sk( $CPS, ~cps_kem_priv ),
+   !V2G_Ca_pub_key( V2G, Dilithium, pqc_pk(Dilithium, k_secc_sig) ),
+   !CPS_State1( $CPS, <Kyber, Dilithium>, MaskedPCID, nonce_install, timestamp_install, CPS_SessionID )
+   ]
+  --[
+  // relaying CP's certificate validated against the V2G root
+  SigUsed( <'SECC_cert', CPID, Dilithium, Kyber, secc_sig_pub, secc_kem_pub>, k_secc_sig ),
+  // Eq. (37) by pattern; proof of possession under the CC_DSA_pk just received
+  SigUsed( h1(kem_enc(Kyber, kem_pk(Kyber, ~cps_kem_priv), <'P_inst', HID, T_ev, pqc_pk(Dilithium, k_sig_inst), cc_kem_pub>)), k_sig_inst ),
+  OnlyOnce( <$CPS, HID, pqc_pk(Dilithium, k_sig_inst), cc_kem_pub, T_ev> ),
+  // replay cache: a timestamp is accepted once (Sec. 5.6)
+  OnlyOnce( <'CPS_ReplayCache', $CPS, T_ev> ), CPS_Install_Timestamp( $CPS, T_ev ),
+  R_SecureAlg( $CPS, Dilithium ), R_SecureAlg( $CPS, Kyber ),
+  PQC_Verify_Success( Dilithium ),
+  CPS_CertInstallRes( ), OnlyOnce_Correctness( 'CPS_CertInstallRes' ),
+  Honest( $CPS, Dilithium ), Honest( $CPS, Kyber ),
+  CC_Install_Backend( $CPS, pqc_pk(Dilithium, k_sig_inst) )
+  ]->
+   [
+   Out_S( $CPS, $EMSP,
+          <'CPS_CertInstallReq_Backend', HID, <Kyber, Dilithium>, pqc_pk(Dilithium, k_sig_inst), cc_kem_pub,
+           h1(kem_enc(Kyber, kem_pk(Kyber, ~cps_kem_priv), <'P_inst', HID, T_ev, pqc_pk(Dilithium, k_sig_inst), cc_kem_pub>)), sig_oem> ),
+   !CPS_State2( $CPS, $EMSP, HID, pqc_pk(Dilithium, k_sig_inst), cc_kem_pub, T_ev )
+   ]
+
+rule EMSP_CertInstallRes:
+   [
+   In_S( $CPS, $EMSP,
+         <'CPS_CertInstallReq_Backend', HID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub, dig_inst, pqc_sign(Dilithium, dig_inst, pc_sk)> ),
+   !EMSP_Contract( HID, EMAID, <<OEM, PCIDp, Dilithium, pqc_pk(Dilithium, pc_sk)>, pqc_sign(Dilithium, <OEM, PCIDp, Dilithium, pqc_pk(Dilithium, pc_sk)>, oem_sk)> ),
+   !OEM_Ca_pub_key( OEM, Dilithium, pqc_pk(Dilithium, oem_sk) ),
+   !EMSP_Ca_priv_key( $EMSP, Dilithium, ~emsp_ca_priv )
+   ]
+  --[
+  SigMade( <$EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, ~emsp_ca_priv ),
+  // provisioning certificate to the OEM root, then the provisioning signature over H1(C_inst)
+  SigUsed( <OEM, PCIDp, Dilithium, pqc_pk(Dilithium, pc_sk)>, oem_sk ),
+  SigUsed( dig_inst, pc_sk ),
+  Src_In_Contract( HID, EMAID, <<OEM, PCIDp, Dilithium, pqc_pk(Dilithium, pc_sk)>, pqc_sign(Dilithium, <OEM, PCIDp, Dilithium, pqc_pk(Dilithium, pc_sk)>, oem_sk)> ),
+  R_SecureAlg( $EMSP, Dilithium ), EMSP_CertInstallRes( ),
+  OnlyOnce_Correctness( 'EMSP_CertInstallRes' ), PQC_Verify_Success( Dilithium ),
+  Honest( $EMSP, Dilithium ), CC_Install_Backend( $EMSP, cc_sig_pub )
+  ]->
+   [
+   // CC_cert = Sign_eMSP(eMAID || V || CC_DSA_pk || CC_KEM_pk), Eq. (38)
+   Out_S( $EMSP, $CPS,
+          <'EMSP_CertInstallRes_Backend', PCIDp,
+           <$EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>,
+           pqc_sign(Dilithium, <$EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, ~emsp_ca_priv)> ),
+   !EMSP_StateCC( $EMSP,
+                  <<$EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>,
+                   pqc_sign(Dilithium, <$EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, ~emsp_ca_priv)> )
+   ]
+
+rule CPS_CertInstallRes2:
+   [
+   !CPS_State2( $CPS, EMSP, HID, cc_sig_pub, cc_kem_pub, T_ev ),
+   In_S( EMSP, $CPS,
+         <'EMSP_CertInstallRes_Backend', PCIDp, <EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, sig_emsp> ),
+   !CPS_Ca_priv_key( $CPS, Dilithium, ~cps_ca_priv ), Fr( ~T_cp )
+   ]
+  --[
+  SigMade( h1(kem_enc(Kyber, cc_kem_pub, <'P_inst_CP', <<EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, sig_emsp>, ~T_cp>)), ~cps_ca_priv ),
+  CPS_CertInstallRes2( ), OnlyOnce_Correctness( 'CPS_CertInstallRes2' ),
+  R_SecureAlg( $CPS, Dilithium ), R_SecureAlg( $CPS, Kyber ),
+  Honest( $CPS, Dilithium ), Honest( $CPS, Kyber ), Honest( PCIDp, Dilithium ),
+  // the backend commits once the eMSP has resolved H_ID_EV to a contract and issued CC_cert
+  Commit_CPS_Install( $CPS, HID, <cc_sig_pub, cc_kem_pub> ),
+  Running_CPS_Install( $CPS, HID, <EMSP, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub> )
+  ]->
+   [
+   // M_inst^CP = (C_inst^CP, Sig_inst^CP), Eqs. (39)-(42)
+   Out( <'CP_CertInstallRes', kem_enc(Kyber, cc_kem_pub, <'P_inst_CP', <<EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, sig_emsp>, ~T_cp>),
+         pqc_sign(Dilithium, h1(kem_enc(Kyber, cc_kem_pub, <'P_inst_CP', <<EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, sig_emsp>, ~T_cp>)), ~cps_ca_priv)> )
+   ]
+
+rule EV_CertInstallRes:
+   [
+   In( <'CP_CertInstallRes', kem_enc(Kyber, kem_pk(Kyber, ~cc_kem_priv), <'P_inst_CP', <<EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>, pqc_sign(Dilithium, <EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>, k_sig_emsp)>, T_cp>), pqc_sign(Dilithium, h1(kem_enc(Kyber, kem_pk(Kyber, ~cc_kem_priv), <'P_inst_CP', <<EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>, pqc_sign(Dilithium, <EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>, k_sig_emsp)>, T_cp>)), k_sig_cps)> ),
+   !EV_State_Install1( $PCID, EMAID, ~cc_sig_priv, ~cc_kem_priv, CPS, T_ev ),
+   !CPS_Ca_pub_key( CPS, Dilithium, pqc_pk(Dilithium, k_sig_cps) ),
+   !EMSP_Ca_pub_key( EMSP, Dilithium, pqc_pk(Dilithium, k_sig_emsp) )
+   ]
+  --[
+  // Eq. (43) by pattern; verify Sig_inst^CP and the eMSP issuing chain
+  SigUsed( h1(kem_enc(Kyber, kem_pk(Kyber, ~cc_kem_priv), <'P_inst_CP', <<EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>, pqc_sign(Dilithium, <EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>, k_sig_emsp)>, T_cp>)), k_sig_cps ),
+  SigUsed( <EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>, k_sig_emsp ),
+  OnlyOnce( <$PCID, EMSP, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)> ),
+  R_SecureAlg( $PCID, Dilithium ), R_SecureAlg( $PCID, Kyber ),
+  PQC_Verify_Success( Dilithium ),
+  EV_CertInstallRes( ), OnlyOnce_Correctness( 'EV_CertInstallRes' ),
+  Commit_EV_Install( h1(EMAID), CPS, <EMSP, <Kyber, Dilithium>, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)> ),
+  Honest( $PCID, Dilithium ), Honest( $PCID, Kyber ),
+  Honest( CPS, Dilithium ), Honest( EMSP, Dilithium ), CC_Install_EV( $PCID, pqc_pk(Dilithium, ~cc_sig_priv) )
+  ]->
+   [ !EV_CC_Credentials( $PCID, ~cc_sig_priv, ~cc_kem_priv, <<EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>, pqc_sign(Dilithium, <EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, ~cc_sig_priv), kem_pk(Kyber, ~cc_kem_priv)>, k_sig_emsp)> ) ]
+
+rule CC_Sig_KeyReveal:
+   [
+   !EV_CC_Credentials( $PCID, ~cc_sig_priv, ~cc_kem_priv,
+                       <<EMSP, EMAID, algs, cc_sig_pub, cc_kem_pub>, sig_emsp>
+   )
+   ]
+  --[
+  KeyReveal( 'CC_Sig_KeyReveal', cc_sig_pub, Dilithium ),
+  KeyReveal( 'CC_Sig_KeyReveal', $PCID, Dilithium )
+  ]->
+   [ Out( ~cc_sig_priv ) ]
+
+rule CC_KEM_KeyReveal:
+   [
+   !EV_CC_Credentials( $PCID, ~cc_sig_priv, ~cc_kem_priv,
+                       <<EMSP, EMAID, algs, cc_sig_pub, cc_kem_pub>, sig_emsp>
+   )
+   ]
+  --[
+  KeyReveal( 'CC_KEM_KeyReveal', cc_kem_pub, Kyber ),
+  KeyReveal( 'CC_KEM_KeyReveal', $PCID, Kyber )
+  ]->
+   [ Out( ~cc_kem_priv ) ]
+
+rule EV_CPAuthRequest_M1:
+   [
+   EV_State_Charge0( $PCID, sid, CPID, secc_sig_pub, secc_kem_pub, v2g_ca_pub, V2G ),
+   !EV_CC_Credentials( $PCID, ~cc_sig_priv, ~cc_kem_priv, cc_cert ),
+   !EV_Identity( $PCID, EMAID ), Fr( ~n_ev ), Fr( ~T_ev )
+   ]
+  --[
+  SigMade( h1(kem_enc(Kyber, secc_kem_pub, <'P1', h1(EMAID), ~n_ev, ~T_ev, cc_cert>)), ~cc_sig_priv ),
+  R_SecureAlg( $PCID, Kyber ), R_SecureAlg( $PCID, Dilithium ),
+  EV_CPAuthRequest_M1( ), Secret_NEV( ~n_ev, secc_kem_pub, kem_pk(Kyber, ~cc_kem_priv) ), Src_Out_M1( kem_enc(Kyber, secc_kem_pub, <'P1', h1(EMAID), ~n_ev, ~T_ev, cc_cert>) ), OnlyOnce_Correctness( 'EV_CPAuthRequest_M1' )
+  ]->
+   [
+   // M1 = (C1, Sig_EV), Eqs. (8)-(10)
+   Out( <'CPAuthRequest', sid, CPID,
+         kem_enc(Kyber, secc_kem_pub, <'P1', h1(EMAID), ~n_ev, ~T_ev, cc_cert>),
+         pqc_sign(Dilithium, h1(kem_enc(Kyber, secc_kem_pub, <'P1', h1(EMAID), ~n_ev, ~T_ev, cc_cert>)), ~cc_sig_priv)>
+   ),
+   EV_Auth_State1( $PCID, sid, CPID, cc_cert, ~cc_sig_priv, ~cc_kem_priv,
+                   <~T_ev, ~n_ev>, h1(EMAID), secc_sig_pub, V2G
+   )
+   ]
+
+rule CP_Process_M1:
+   [
+   CP_Sess1( $CPID, sid ),
+   // H_ID_EV must equal H1 of the certified eMAID (Sec. 5.6)
+   In( <'CPAuthRequest', sid, $CPID, kem_enc(Kyber, kem_pk(Kyber, ~secc_kem_priv), <'P1', h1(EMAID), n_ev, T_ev, <<EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, cc_sk), cc_kem_pub>, pqc_sign(Dilithium, <EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, cc_sk), cc_kem_pub>, emsp_sk)>>), pqc_sign(Dilithium, h1(kem_enc(Kyber, kem_pk(Kyber, ~secc_kem_priv), <'P1', h1(EMAID), n_ev, T_ev, <<EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, cc_sk), cc_kem_pub>, pqc_sign(Dilithium, <EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, cc_sk), cc_kem_pub>, emsp_sk)>>)), cc_sk)> ),
+   !SECC_KEM_Sk( $CPID, ~secc_kem_priv ),
+   !SECC_Sig_Pk( $CPID, secc_sig_pub ),
+   !EMSP_Ca_pub_key( EMSP, Dilithium, pqc_pk(Dilithium, emsp_sk) )
+   ]
+  --[
+  SigUsed( <EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, cc_sk), cc_kem_pub>, emsp_sk ),
+  SigUsed( h1(kem_enc(Kyber, kem_pk(Kyber, ~secc_kem_priv), <'P1', h1(EMAID), n_ev, T_ev, <<EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, cc_sk), cc_kem_pub>, pqc_sign(Dilithium, <EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, cc_sk), cc_kem_pub>, emsp_sk)>>)), cc_sk ),
+  // replay cache: an EV nonce is accepted once (Sec. 5.6)
+  OnlyOnce( <'CP_ReplayCache', $CPID, n_ev> ),
+  R_SecureAlg( $CPID, Kyber ), R_SecureAlg( $CPID, Dilithium ),
+  PQC_Verify_Success( Dilithium ), CP_Process_M1( ), Src_In_M1( kem_enc(Kyber, kem_pk(Kyber, ~secc_kem_priv), <'P1', h1(EMAID), n_ev, T_ev, <<EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, cc_sk), cc_kem_pub>, pqc_sign(Dilithium, <EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, cc_sk), cc_kem_pub>, emsp_sk)>>), n_ev ), CheckContract( pqc_pk(Dilithium, cc_sk) ), CP_Accept_Contract( $CPID, pqc_pk(Dilithium, cc_sk) ), OnlyOnce_Correctness( 'CP_Process_M1' )
+  ]->
+   [
+   CP_State_Auth1( $CPID, sid, EMAID, pqc_pk(Dilithium, cc_sk), cc_kem_pub, h1(EMAID), n_ev, T_ev,
+                   secc_sig_pub, <<EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, cc_sk), cc_kem_pub>, pqc_sign(Dilithium, <EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, cc_sk), cc_kem_pub>, emsp_sk)> )
+   ]
+
+rule CP_CPAuthResponse_M2:
+   [
+   CP_State_Auth1( $CPID, sid, EMAID, cc_sig_pub, cc_kem_pub, HID_EV, n_ev, T_ev,
+                   secc_sig_pub, <<EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, sig_emsp> ),
+   !SECC_Sig_Sk( $CPID, ~secc_sig_priv ), Fr( ~n_cp ), Fr( ~T_cp )
+   ]
+  --[
+  SigMade( h1(kem_enc(Kyber, cc_kem_pub, <'P2', h1($CPID), n_ev, ~n_cp, ~T_cp>)), ~secc_sig_priv ),
+  R_SecureAlg( $CPID, Kyber ), R_SecureAlg( $CPID, Dilithium ),
+  CP_CPAuthResponse_M2( ), Secret_NCP( ~n_cp, cc_kem_pub ), OnlyOnce_Correctness( 'CP_CPAuthResponse_M2' ),
+  Running_CP_Auth( $CPID, EMAID, <T_ev, n_ev, ~T_cp, ~n_cp> ),
+  Honest( cc_sig_pub, Dilithium ), Honest( cc_kem_pub, Kyber ), Honest( $CPID, Dilithium ),
+  Honest( $CPID, Kyber ), Honest( EMSP, Dilithium ), Honest( EMAID, Dilithium ),
+  SessionKey( $CPID, EMAID, kdf(<HID_EV, h1($CPID)>, <n_ev, ~n_cp>) )
+  ]->
+   [
+   Out( <'CPAuthRes', sid, $CPID,
+         kem_enc(Kyber, cc_kem_pub, <'P2', h1($CPID), n_ev, ~n_cp, ~T_cp>),
+         pqc_sign(Dilithium,
+                  h1(kem_enc(Kyber, cc_kem_pub, <'P2', h1($CPID), n_ev, ~n_cp, ~T_cp>)),
+                  ~secc_sig_priv)
+        >
+   ),
+   CP_Session( $CPID, sid, EMAID, kdf(<HID_EV, h1($CPID)>, <n_ev, ~n_cp>),
+               <T_ev, n_ev, ~T_cp, ~n_cp>, <<EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, sig_emsp>
+   )
+   ]
+
+rule EV_Process_M2_Send_M3:
+   [
+   EV_Auth_State1( $PCID, sid, CPID, cc_cert, ~cc_sig_priv, ~cc_kem_priv,
+                   <T_ev, n_ev>, HID_EV, pqc_pk(Dilithium, k_SigCP), V2G
+   ),
+   In( <'CPAuthRes', sid, CPID, kem_enc(Kyber, kem_pk(Kyber, ~cc_kem_priv), <'P2', h1(CPID), n_ev, n_cp, T_cp>), pqc_sign(Dilithium, h1(kem_enc(Kyber, kem_pk(Kyber, ~cc_kem_priv), <'P2', h1(CPID), n_ev, n_cp, T_cp>)), k_SigCP)> ),
+   !SECC_Cert( CPID,
+               <<'SECC_cert', CPID, Dilithium, Kyber, pqc_pk(Dilithium, k_SigCP), secc_kem_pub>, pqc_sign(Dilithium, <'SECC_cert', CPID, Dilithium, Kyber, pqc_pk(Dilithium, k_SigCP), secc_kem_pub>, k_secc_sig)>,
+               pqc_pk(Dilithium, k_secc_sig) ),
+   !EV_Identity( $PCID, EMAID )
+   ]
+  --[
+  SigUsed( <'SECC_cert', CPID, Dilithium, Kyber, pqc_pk(Dilithium, k_SigCP), secc_kem_pub>, k_secc_sig ),
+  SigUsed( h1(kem_enc(Kyber, kem_pk(Kyber, ~cc_kem_priv), <'P2', h1(CPID), n_ev, n_cp, T_cp>)), k_SigCP ),
+  PQC_Verify_Success( Dilithium ), R_SecureAlg( $PCID, Kyber ),
+  R_SecureAlg( $PCID, Dilithium ), EV_Process_M2_Send_M3( ), CheckSECC( CPID ),
+  OnlyOnce_Correctness( 'EV_Process_M2_Send_M3' ),
+  Commit_EV_Auth( EMAID, CPID, <T_ev, n_ev, T_cp, n_cp>, pqc_pk(Dilithium, ~cc_sig_priv) ),
+  SessionKey( $PCID, CPID, kdf(<HID_EV, h1(CPID)>, <n_ev, n_cp>) ),
+  EV_Session_Established( ),
+  Running_EV_Auth( EMAID, CPID, <T_ev, n_ev, T_cp, n_cp>, pqc_pk(Dilithium, ~cc_sig_priv) ),
+  Honest( CPID, Dilithium ), Honest( CPID, Kyber ), Honest( V2G, Dilithium ),
+  Honest( $PCID, Dilithium ), Honest( $PCID, Kyber ), Honest( EMAID, Dilithium )
+  ]->
+   [
+   Out( <'AuthAck', sid, CPID, senc(kdf(<HID_EV, h1(CPID)>, <n_ev, n_cp>), AuthOK)> ),
+   EV_Session( $PCID, sid, CPID, EMAID, kdf(<HID_EV, h1(CPID)>, <n_ev, n_cp>), <T_cp, n_cp> )
+   ]
+
+rule CP_Check_Ack:
+   [
+   In( <'AuthAck', sid, $CPID, senc(SK, AuthOK)> ),
+   CP_Session( $CPID, sid, EMAID, SK, <T_ev, n_ev, T_cp, n_cp>, <<EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, sig_emsp> )
+   ]
+  --[
+  CP_Check_Ack( ), OnlyOnce_Correctness( 'CP_Check_Ack' ),
+  // key confirmation received: the CP commits to the full transcript (R1, R3)
+  Commit_CP_Auth( $CPID, EMAID, <T_ev, n_ev, T_cp, n_cp>, cc_sig_pub ),
+  Honest( cc_sig_pub, Dilithium ), Honest( cc_kem_pub, Kyber ), Honest( $CPID, Dilithium ),
+  Honest( $CPID, Kyber ), Honest( EMSP, Dilithium ), Honest( EMAID, Dilithium ),
+  R_SecureAlg( $CPID, Kyber ), R_SecureAlg( $CPID, Dilithium )
+  ]->
+   [ CP_AuthConfirmed( $CPID, sid, EMAID, SK, <T_ev, n_ev, T_cp, n_cp>, <<EMSP, EMAID, <Kyber, Dilithium>, cc_sig_pub, cc_kem_pub>, sig_emsp> ) ]
+
+rule CP_MutualAuth_Complete:
+   [ CP_AuthConfirmed( $CPID, sid, EMAID, SK, SessTuple, cc_cert ) ]
+  --[ MutualAuth_Complete( ) ]->
+   [ CP_Session2( $CPID, sid, EMAID, SK, SessTuple, cc_cert ) ]
+
+rule EV_PaymentDetailsReq:
+   [ EV_Session( $PCID, sid, CPID, EMAID, SK, SessTuple ), Fr( ~t_pay_ev ) ]
+  --[
+  EV_PaymentDetailsReq( ), OnlyOnce_Correctness( 'EV_PaymentDetailsReq' ),
+  Running_EV_Payment( $PCID, CPID, h1(<SK, 'ContractID', EMAID>) )
+  ]->
+   [
+   // M6 = Sym.Enc(SK, H_ID_EV || H_ID_CP || T_EV^pay || PaymentToken), Eqs. (21)-(23)
+   Out( <'PaymentDetailsReq', sid, CPID,
+         senc(SK, <'P_EV', h1(EMAID), h1(CPID), ~t_pay_ev, h1(<SK, 'ContractID', EMAID>)>)>
+   ),
+   EV_Payment_State1( $PCID, sid, CPID, SK, h1(<SK, 'ContractID', EMAID>) )
+   ]
+
+rule CP_PaymentDetailsRes:
+   [
+   // Eq. (24); the token is validated against the contract of the session (Eq. 21)
+   In( <'PaymentDetailsReq', sid, $CPID,
+        senc(SK, <'P_EV', h1(EMAID), h1($CPID), t_pay_ev, h1(<SK, 'ContractID', EMAID>)>)> ),
+   CP_Session2( $CPID, sid, EMAID, SK, SessTuple, cc_cert ), Fr( ~t_pay_cp )
+   ]
+  --[
+  CP_PaymentDetailsRes( ), OnlyOnce_Correctness( 'CP_PaymentDetailsRes' ),
+  Commit_CP_Payment( $CPID, EMAID, h1(<SK, h1(<SK, 'ContractID', EMAID>), ~t_pay_cp>) )
+  ]->
+   [
+   // TxID = H1(SK || PaymentToken || T_CP^pay), M7, Eqs. (25)-(27)
+   Out( <'PaymentDetailsRes', sid, $CPID, senc(SK, <'P_CP', ~t_pay_cp, h1(<SK, h1(<SK, 'ContractID', EMAID>), ~t_pay_cp>), AuthOK>)> ),
+   CP_Payment_State1( $CPID, sid, EMAID, SK, h1(<SK, h1(<SK, 'ContractID', EMAID>), ~t_pay_cp>), cc_cert )
+   ]
+
+rule EV_Process_PaymentDetailsRes:
+   [
+   // the EV recomputes TxID from SK, its own token and T_CP^pay
+   In( <'PaymentDetailsRes', sid, CPID, senc(SK, <'P_CP', t_pay_cp, h1(<SK, PaymentToken, t_pay_cp>), AuthOK>)> ),
+   EV_Payment_State1( $PCID, sid, CPID, SK, PaymentToken )
+   ]
+  --[
+  Payment_Complete( ),
+  OnlyOnce_Correctness( 'Payment_Complete' ),
+  Commit_EV_Payment( $PCID, CPID, h1(<SK, PaymentToken, t_pay_cp>) )
+  ]->
+   [ EV_Charged( $PCID, sid, CPID, SK, h1(<SK, PaymentToken, t_pay_cp>) ) ]
+
+rule EV_PowerDeliveryReq:
+   [ EV_Charged( $PCID, sid, CPID, SK, TxID ) ]
+  --[
+  EV_PowerDeliveryReq( ), OnlyOnce_Correctness( 'EV_PowerDeliveryReq' ),
+  Running_EV_PowerDelivery( $PCID, CPID, TxID )
+  ]->
+   [
+   Out( <'PowerDeliveryReq', sid, CPID, senc(SK, <'Start', TxID>)> ),
+   EV_PD_State( $PCID, sid, CPID, SK, TxID )
+   ]
+
+rule CP_PowerDeliveryRes:
+   [
+   In( <'PowerDeliveryReq', sid, $CPID, senc(SK, <'Start', TxID>)> ),
+   CP_Payment_State1( $CPID, sid, EMAID, SK, TxID, cc_cert )
+   ]
+  --[
+  // energy flows only for the authorized transaction of this session (R5)
+  CP_PowerDelivery_Start( $CPID, EMAID, TxID ),
+  OnlyOnce_Correctness( 'CP_PowerDeliveryRes' )
+  ]->
+   [
+   Out( <'PowerDeliveryRes', sid, $CPID, senc(SK, <'PD_OK', TxID>)> ),
+   CP_Charging( $CPID, sid, EMAID, SK, TxID, cc_cert )
+   ]
+
+rule EV_PowerDeliveryRes:
+   [
+   In( <'PowerDeliveryRes', sid, CPID, senc(SK, <'PD_OK', TxID>)> ),
+   EV_PD_State( $PCID, sid, CPID, SK, TxID )
+   ]
+  --[ EV_PowerDeliveryRes( ), OnlyOnce_Correctness( 'EV_PowerDeliveryRes' ) ]->
+   [
+   Out( <'ChargingStatusReq', sid, CPID, senc(SK, <'ChargingStatus', TxID>)> ),
+   EV_Charging( $PCID, sid, CPID, SK, TxID )
+   ]
+
+rule CP_ChargingStatusRes:
+   [
+   In( <'ChargingStatusReq', sid, $CPID, senc(SK, <'ChargingStatus', TxID>)> ),
+   CP_Charging( $CPID, sid, EMAID, SK, TxID, cc_cert ), Fr( ~meter_reading )
+   ]
+  --[ CP_ChargingStatusRes( ), Src_Out_Meter( senc(SK, <'ReceiptRequired', TxID, ~meter_reading>) ), CP_Issue_MeterReading( $CPID, TxID, ~meter_reading ),
+      OnlyOnce_Correctness( 'CP_ChargingStatusRes' ) ]->
+   [
+   // the SECC's meter reading, receipt requested (ISO 15118 MeterInfo, ReceiptRequired)
+   Out( <'ChargingStatusRes', sid, $CPID, senc(SK, <'ReceiptRequired', TxID, ~meter_reading>)> ),
+   CP_Metering( $CPID, sid, EMAID, SK, TxID, ~meter_reading, cc_cert )
+   ]
+
+rule EV_MeteringReceiptReq:
+   [
+   In( <'ChargingStatusRes', sid, CPID, senc(SK, <'ReceiptRequired', TxID, meter_reading>)> ),
+   EV_Charging( $PCID, sid, CPID, SK, TxID ),
+   !EV_CC_Credentials( $PCID, ~cc_sig_priv, ~cc_kem_priv, cc_cert ),
+   !EV_Identity( $PCID, EMAID )
+   ]
+  --[
+  SigMade( h1(<'MeterRec', EMAID, meter_reading, 'OK'>), ~cc_sig_priv ),
+  EV_MeteringReceiptReq( ), Src_In_Meter( senc(SK, <'ReceiptRequired', TxID, meter_reading>), meter_reading ),
+  Running_EV_MeterData( $PCID, CPID, <'MeterRec', EMAID, meter_reading, 'OK'> ),
+  OnlyOnce_Correctness( 'EV_MeteringReceiptReq' )
+  ]->
+   [
+   // MeterData = ("MeterRec" || eMAID || MeterReading || Status), M8 = Sym.Enc(SK, MeterData || Sig_Meter)
+   Out( <'MeteringReceiptReq', sid, CPID,
+         senc(SK, <<'MeterRec', EMAID, meter_reading, 'OK'>, pqc_sign(Dilithium, h1(<'MeterRec', EMAID, meter_reading, 'OK'>), ~cc_sig_priv)>)>
+   ),
+   EV_Meter_State( $PCID, sid, CPID, SK, TxID, <'MeterRec', EMAID, meter_reading, 'OK'> )
+   ]
+
+rule CP_Verify_MeteringReceipt:
+   [
+   // the record must name the session's eMAID and the reading this SECC issued
+   In( <'MeteringReceiptReq', sid, $CPID, senc(SK, <<'MeterRec', EMAID, meter_reading, status>, pqc_sign(Dilithium, h1(<'MeterRec', EMAID, meter_reading, status>), k_sig_meter)>)> ),
+   CP_Metering( $CPID, sid, EMAID, SK, TxID, meter_reading, <<EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, k_sig_meter), cc_kem_pub>, sig_emsp> )
+   ]
+  --[
+  // verify Sig_Meter under the contract certificate validated in authentication
+  SigUsed( h1(<'MeterRec', EMAID, meter_reading, status>), k_sig_meter ),
+  Commit_CP_MeterData( $CPID, EMAID, <'MeterRec', EMAID, meter_reading, status> ),
+  CP_Verify_MeteringReceipt( ), CheckContract( pqc_pk(Dilithium, k_sig_meter) ), PQC_Verify_Success( Dilithium ),
+  OnlyOnce_Correctness( 'CP_Verify_MeteringReceipt' )
+  ]->
+   [
+   Out( <'MeteringReceiptRes', sid, $CPID, senc(SK, ReceiptOK)> ),
+   CP_Forward_Meter( $CPID, EMSP, <<'MeterRec', EMAID, meter_reading, status>, pqc_sign(Dilithium, h1(<'MeterRec', EMAID, meter_reading, status>), k_sig_meter)>, <<EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, k_sig_meter), cc_kem_pub>, sig_emsp> ),
+   CP_Metered( $CPID, sid, SK, TxID )
+   ]
+
+rule CP_Forward_MeterData_to_EMSP:
+   [ CP_Forward_Meter( $CPID, EMSP, SignedMeter, cc_cert ) ]
+  --[ Forward_Meter_to_EMSP( ) ]->
+   [ Out_S( $CPID, EMSP, <'Forward_MeterData', SignedMeter, cc_cert> ) ]
+
+rule EMSP_Process_MeterData:
+   [
+   In_S( CPID, $EMSP,
+         <'Forward_MeterData', <<'MeterRec', EMAID, meter_reading, status>, pqc_sign(Dilithium, h1(<'MeterRec', EMAID, meter_reading, status>), k_sig_meter)>,
+          <<$EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, k_sig_meter), cc_kem_pub>, sig_emsp>> ),
+   !EMSP_StateCC( $EMSP, <<$EMSP, EMAID, <Kyber, Dilithium>, pqc_pk(Dilithium, k_sig_meter), cc_kem_pub>, sig_emsp> )
+   ]
+  --[
+  // settlement: the eMSP verifies Sig_Meter without the session key, for the certified eMAID
+  SigUsed( h1(<'MeterRec', EMAID, meter_reading, status>), k_sig_meter ),
+  EMSP_Process_MeterData( ), R_SecureAlg( $EMSP, Dilithium ), CheckContract( pqc_pk(Dilithium, k_sig_meter) ), Honest( pqc_pk(Dilithium, k_sig_meter), Dilithium ), Honest( $EMSP, Dilithium ),
+  Commit_EMSP_MeterData( $EMSP, EMAID, <'MeterRec', EMAID, meter_reading, status>, pqc_pk(Dilithium, k_sig_meter) )
+  ]->
+   [ ]
+
+rule EV_Process_MeteringReceiptRes:
+   [
+   In( <'MeteringReceiptRes', sid, CPID, senc(SK, ReceiptOK)> ),
+   EV_Meter_State( $PCID, sid, CPID, SK, TxID, MD )
+   ]
+  --[ EV_Process_MeteringReceiptRes( ), Commit_EV_MeterReceipt( $PCID, CPID, MD ), OnlyOnce_Correctness( 'EV_Process_MeteringReceiptRes' ) ]->
+   [
+   Out( <'SessionStopReq', sid, CPID, senc(SK, <'Terminate', TxID>)> ),
+   EV_Stop_State( $PCID, sid, CPID, SK, TxID )
+   ]
+
+rule CP_SessionStopRes:
+   [
+   In( <'SessionStopReq', sid, $CPID, senc(SK, <'Terminate', TxID>)> ),
+   CP_Metered( $CPID, sid, SK, TxID )
+   ]
+  --[ CP_Session_Closed( $CPID, sid ), OnlyOnce_Correctness( 'CP_SessionStopRes' ) ]->
+   [ Out( <'SessionStopRes', sid, $CPID, senc(SK, <'SessionStopOK', TxID>)> ) ]
+
+rule EV_Process_SessionStopRes:
+   [
+   In( <'SessionStopRes', sid, CPID, senc(SK, <'SessionStopOK', TxID>)> ),
+   EV_Stop_State( $PCID, sid, CPID, SK, TxID )
+   ]
+  --[ Session_Terminated( ), OnlyOnce_Correctness( 'Session_Terminated' ) ]->
+   [ ]
+
+lemma typing [sources, heuristic=S]:
+  all-traces
+  "(∀ m x #i.
+     (Src_In_M1( m, x ) @ #i) ⇒
+     ((∃ #j. (!KU( x ) @ #j) ∧ (#j < #i)) ∨ (∃ #j. (Src_Out_M1( m ) @ #j) ∧ (#j < #i)))) ∧
+   (∀ m x #i.
+     (Src_In_Meter( m, x ) @ #i) ⇒
+     ((∃ #j. (!KU( x ) @ #j) ∧ (#j < #i)) ∨ (∃ #j. (Src_Out_Meter( m ) @ #j) ∧ (#j < #i)))) ∧
+   (∀ a b c #i.
+     (Src_In_Contract( a, b, c ) @ #i) ⇒ (∃ #j. (Src_Out_Contract( a, b, c ) @ #j) ∧ (#j < #i)))"
+
+lemma secrecy_nonce_cp [reuse]:
+  all-traces
+  "∀ n pk #i #j.
+    ((Secret_NCP( n, pk ) @ #i) ∧ (!KU( n ) @ #j)) ⇒
+    (∃ k #r. (pk = kem_pk(Kyber, k)) ∧ (!KU( k ) @ #r))"
+
+lemma secrecy_nonce_ev [reuse]:
+  all-traces
+  "∀ n pk1 pk2 #i #j.
+    ((Secret_NEV( n, pk1, pk2 ) @ #i) ∧ (!KU( n ) @ #j)) ⇒
+    ((∃ k #r. (pk1 = kem_pk(Kyber, k)) ∧ (!KU( k ) @ #r)) ∨
+     (∃ k #r. (pk2 = kem_pk(Kyber, k)) ∧ (!KU( k ) @ #r)))"
+
+lemma secrecy_session_key [reuse]:
+  all-traces
+  "∀ cpid emaid sk #i.
+    (SessionKey( cpid, emaid, sk ) @ #i) ⇒
+    ((¬(∃ #j. K( sk ) @ #j)) ∨
+     (∃ event entity alg #kr.
+       (KeyReveal( event, entity, alg ) @ #kr) ∧ (Honest( entity, alg ) @ #i)))"
+
+lemma debug_reach_step1_EV_ServiceDetailsReq:
+  exists-trace
+  "Ex #i. EV_ServiceDetailsReq_Install() @i"
+
+lemma debug_reach_step2_CP_Forward_req:
+  exists-trace
+  "Ex #i. Forward_ServiceDetails() @i"
+
+lemma debug_reach_step3_CPS_ServiceDetailsRes:
+  exists-trace
+  "Ex #i. CPS_ServiceDetailsRes() @i"
+
+lemma debug_reach_step4_CP_Forward_res:
+  exists-trace
+  "Ex #i. Forward_ServiceDetailsRes() @i"
+
+lemma debug_reach_step5_EV_CertInstallReq:
+  exists-trace
+  "Ex #i. EV_CertInstallReq() @i"
+
+lemma debug_reach_step6_CP_Forward_cert_req:
+  exists-trace
+  "Ex #i. Forward_CertInstallReq() @i"
+
+lemma debug_reach_step7_CPS_CertInstallRes:
+  exists-trace
+  "Ex #i. CPS_CertInstallRes() @i"
+
+lemma correctness_install_simple:
+  exists-trace
+  "∃ pcid cps emsp cc_sig cc_kem #i #j.
+    ((Commit_CPS_Install( cps, pcid, <cc_sig, cc_kem> ) @ #i) ∧
+     (Commit_EV_Install( pcid, cps, <emsp, <Kyber, Dilithium>, cc_sig, cc_kem>
+      ) @ #j)) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))"
+
+lemma correctness_install:
+  exists-trace
+  "∃ #i1 #i2 #i3 #i4 #i5 #i6 #i7 #i8.
+    ((((((((((((((((Create_v2g_ca( ) @ #i1) ∧ (Create_cps_ca( ) @ #i2)) ∧
+                  (Create_oem_ca( ) @ #i3)) ∧
+                 (Create_prov_cert( ) @ #i4)) ∧
+                (EV_ServiceDetailsReq_Install( ) @ #i5)) ∧
+               (CPS_ServiceDetailsRes( ) @ #i6)) ∧
+              (EV_CertInstallReq( ) @ #i7)) ∧
+             (EV_CertInstallRes( ) @ #i8)) ∧
+            (#i1 < #i2)) ∧
+           (#i2 < #i3)) ∧
+          (#i3 < #i4)) ∧
+         (#i4 < #i5)) ∧
+        (#i5 < #i6)) ∧
+       (#i6 < #i7)) ∧
+      (#i7 < #i8)) ∧
+     (∀ event #i #j.
+       ((OnlyOnce_Correctness( event ) @ #i) ∧
+        (OnlyOnce_Correctness( event ) @ #j)) ⇒
+       (#i = #j))) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))"
+
+lemma correctness_negotiation:
+  exists-trace
+  "∃ #i1 #i2.
+    (((SupportedAppProtocolReq( ) @ #i1) ∧
+      (SupportedAppProtocolRes( ) @ #i2)) ∧
+     (#i1 < #i2)) ∧
+    (∀ event #i #j.
+      ((OnlyOnce_Correctness( event ) @ #i) ∧
+       (OnlyOnce_Correctness( event ) @ #j)) ⇒
+      (#i = #j))"
+
+lemma correctness_auth_simple:
+  exists-trace
+  "∃ cpid emaid sess cc_pub #i.
+    (Commit_CP_Auth( cpid, emaid, sess, cc_pub ) @ #i) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))"
+
+lemma correctness_auth:
+  exists-trace
+  "∃ #i1 #i2 #i3 #i4 #i5 #i6 #i7 #i8 #i9 #i10 #i11 #i12.
+    ((((((((((((((((((((((((Create_secc_cert( ) @ #i1) ∧
+                           (Create_prov_cert( ) @ #i2)) ∧
+                          (EV_ServiceDetailsReq_Install( ) @ #i3)) ∧
+                         (EV_CertInstallReq( ) @ #i4)) ∧
+                        (EV_CertInstallRes( ) @ #i5)) ∧
+                       (EV_Verify_SECC_Cert( ) @ #i6)) ∧
+                      (EV_CPAuthRequest_M1( ) @ #i7)) ∧
+                     (CP_Process_M1( ) @ #i8)) ∧
+                    (CP_CPAuthResponse_M2( ) @ #i9)) ∧
+                   (EV_Process_M2_Send_M3( ) @ #i10)) ∧
+                  (CP_Check_Ack( ) @ #i11)) ∧
+                 (MutualAuth_Complete( ) @ #i12)) ∧
+                (#i1 < #i2)) ∧
+               (#i2 < #i3)) ∧
+              (#i3 < #i4)) ∧
+             (#i4 < #i5)) ∧
+            (#i5 < #i6)) ∧
+           (#i6 < #i7)) ∧
+          (#i7 < #i8)) ∧
+         (#i8 < #i9)) ∧
+        (#i9 < #i10)) ∧
+       (#i10 < #i11)) ∧
+      (#i11 < #i12)) ∧
+     (∀ event #i #j.
+       ((OnlyOnce_Correctness( event ) @ #i) ∧
+        (OnlyOnce_Correctness( event ) @ #j)) ⇒
+       (#i = #j))) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))"
+
+lemma correctness_payment:
+  exists-trace
+  "∃ pcid cpid emaid txid #i #j.
+    (((Commit_CP_Payment( cpid, emaid, txid ) @ #i) ∧
+      (Commit_EV_Payment( pcid, cpid, txid ) @ #j)) ∧
+     (Payment_Complete( ) @ #j)) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))"
+
+lemma correctness_meterSig_simple:
+  exists-trace
+  "(∃ emsp emaid meter_info cc_pub #i.
+    (Commit_EMSP_MeterData( emsp, emaid, meter_info, cc_pub ) @ #i) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))) ∧
+    (∀ event #o1 #o2. ((OnlyOnce_Correctness( event ) @ #o1) ∧ (OnlyOnce_Correctness( event ) @ #o2)) ⇒ (#o1 = #o2))"
+
+lemma correctness_meterSig:
+  exists-trace
+  "∃ #i1 #i2 #i3 #i4 #i5 #i6 #i7 #i8.
+    ((((((((((((((((EV_Session_Established( ) @ #i1) ∧
+                   (EV_PaymentDetailsReq( ) @ #i2)) ∧
+                  (CP_PaymentDetailsRes( ) @ #i3)) ∧
+                 (Payment_Complete( ) @ #i4)) ∧
+                (EV_MeteringReceiptReq( ) @ #i5)) ∧
+               (CP_Verify_MeteringReceipt( ) @ #i6)) ∧
+              (EMSP_Process_MeterData( ) @ #i7)) ∧
+             (Session_Terminated( ) @ #i8)) ∧
+            (#i1 < #i2)) ∧
+           (#i2 < #i3)) ∧
+          (#i3 < #i4)) ∧
+         (#i4 < #i5)) ∧
+        (#i5 < #i6)) ∧
+       (#i6 < #i7)) ∧
+      (#i7 < #i8)) ∧
+     (∀ event #i #j.
+       ((OnlyOnce_Correctness( event ) @ #i) ∧
+        (OnlyOnce_Correctness( event ) @ #j)) ⇒
+       (#i = #j))) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))"
+
+lemma correctness_session_key_establishment:
+  exists-trace
+  "∃ pcid cpid emaid sk #i #j.
+    ((SessionKey( cpid, emaid, sk ) @ #i) ∧
+     (SessionKey( pcid, cpid, sk ) @ #j)) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))"
+
+lemma correctness_full_protocol_flow:
+  exists-trace
+  "(∃ #i1 #i2 #i3 #i4 #i5 #i6.
+    (((((((((((SupportedAppProtocolReq( ) @ #i1) ∧
+              (EV_CertInstallRes( ) @ #i2)) ∧
+             (MutualAuth_Complete( ) @ #i3)) ∧
+            (Payment_Complete( ) @ #i4)) ∧
+           (EMSP_Process_MeterData( ) @ #i5)) ∧
+          (Session_Terminated( ) @ #i6)) ∧
+         (#i1 < #i2)) ∧
+        (#i2 < #i3)) ∧
+       (#i3 < #i4)) ∧
+      (#i4 < #i5)) ∧
+     (#i5 < #i6)) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))) ∧
+    (∀ event #o1 #o2. ((OnlyOnce_Correctness( event ) @ #o1) ∧ (OnlyOnce_Correctness( event ) @ #o2)) ⇒ (#o1 = #o2))"
+
+lemma auth_non_inj_agreement_install_CPS [reuse]:
+  all-traces
+  "∀ CPS PCID cc_sig cc_kem #i.
+    (Commit_CPS_Install( CPS, PCID, <cc_sig, cc_kem> ) @ #i) ⇒
+    ((∃ #j. Running_EV_Install( PCID, CPS, <cc_sig, cc_kem> ) @ #j) ∨
+     (∃ event entity alg #kr.
+       ((KeyReveal( event, entity, alg ) @ #kr) ∧
+        (Honest( entity, alg ) @ #i)) ∧
+       (¬(∃ #kr2. (E_RevokedAlg( CPS, alg ) @ #kr2) ∧ (#kr2 < #i)))))"
+
+lemma auth_weak_agreement_install_CPS_synchronized:
+  all-traces
+  "∀ CPS PCID cc_keys #i.
+    (Commit_CPS_Install( CPS, PCID, cc_keys ) @ #i) ⇒
+    ((∃ #j. Running_EV_Install( PCID, CPS, cc_keys ) @ #j) ∨
+     (∃ event entity alg #kr.
+       (((KeyReveal( event, entity, alg ) @ #kr) ∧
+         (Honest( entity, alg ) @ #i)) ∧
+        (¬(∃ #kr2. (E_RevokedAlg( CPS, alg ) @ #kr2) ∧ (#kr2 < #i)))) ∧
+       (¬(∃ #kr3. (E_RevokedAlg( PCID, alg ) @ #kr3) ∧ (#kr3 < #i)))))"
+
+lemma auth_inj_agreement_install_CPS:
+  all-traces
+  "∀ CPS PCID cc_sig cc_kem #i.
+    (Commit_CPS_Install( CPS, PCID, <cc_sig, cc_kem> ) @ #i) ⇒
+    ((∃ #j.
+       ((Running_EV_Install( PCID, CPS, <cc_sig, cc_kem> ) @ #j) ∧ (#j < #i)) ∧
+       (¬(∃ CPS2 PCID2 #i2.
+           (Commit_CPS_Install( CPS2, PCID2, <cc_sig, cc_kem> ) @ #i2) ∧
+           (¬(#i2 = #i))))) ∨
+     (∃ event entity alg #kr.
+       ((KeyReveal( event, entity, alg ) @ #kr) ∧
+        (Honest( entity, alg ) @ #i)) ∧
+       (¬(∃ #kr2. (E_RevokedAlg( CPS, alg ) @ #kr2) ∧ (#kr2 < #i)))))"
+
+lemma auth_non_inj_agreement_install_EV:
+  all-traces
+  "∀ PCID CPS EMSP cc_algs cc_sig cc_kem #i.
+    (Commit_EV_Install( PCID, CPS, <EMSP, cc_algs, cc_sig, cc_kem> ) @ #i) ⇒
+    ((∃ #j.
+       Running_CPS_Install( CPS, PCID, <EMSP, cc_algs, cc_sig, cc_kem> ) @ #j) ∨
+     (∃ event entity alg #kr.
+       ((KeyReveal( event, entity, alg ) @ #kr) ∧
+        (Honest( entity, alg ) @ #i)) ∧
+       (¬(∃ #kr2. (E_RevokedAlg( PCID, alg ) @ #kr2) ∧ (#kr2 < #i)))))"
+
+lemma auth_inj_agreement_install_EV:
+  all-traces
+  "∀ PCID CPS EMSP cc_algs cc_sig cc_kem #i.
+    (Commit_EV_Install( PCID, CPS, <EMSP, cc_algs, cc_sig, cc_kem> ) @ #i) ⇒
+    ((∃ #j.
+       ((Running_CPS_Install( CPS, PCID, <EMSP, cc_algs, cc_sig, cc_kem>
+         ) @ #j) ∧
+        (#j < #i)) ∧
+       (¬(∃ PCID2 CPS2 #i2.
+           (Commit_EV_Install( PCID2, CPS2, <EMSP, cc_algs, cc_sig, cc_kem>
+            ) @ #i2) ∧
+           (¬(#i2 = #i))))) ∨
+     (∃ event entity alg #kr.
+       ((KeyReveal( event, entity, alg ) @ #kr) ∧
+        (Honest( entity, alg ) @ #i)) ∧
+       (¬(∃ #kr2. (E_RevokedAlg( PCID, alg ) @ #kr2) ∧ (#kr2 < #i)))))"
+
+lemma auth_non_inj_agreement_auth_CP:
+  all-traces
+  "∀ CPID EMAID sess cc_pub #i.
+    (Commit_CP_Auth( CPID, EMAID, sess, cc_pub ) @ #i) ⇒
+    (((∃ #j. Running_EV_Auth( EMAID, CPID, sess, cc_pub ) @ #j) ∨
+      (∃ event entity alg #kr.
+        ((KeyReveal( event, entity, alg ) @ #kr) ∧
+         (Honest( entity, alg ) @ #i)) ∧
+        (¬(∃ #kr2. (E_RevokedAlg( CPID, alg ) @ #kr2) ∧ (#kr2 < #i))))) ∨
+     (∃ cps event entity alg #h #kr.
+       ((((CC_Install_Backend( cps, cc_pub ) @ #h) ∧
+          (KeyReveal( event, entity, alg ) @ #kr)) ∧
+         (Honest( entity, alg ) @ #h)) ∧
+        (#kr < #h)) ∧
+       (¬(∃ #kr2. (E_RevokedAlg( cps, alg ) @ #kr2) ∧ (#kr2 < #h)))))"
+
+lemma auth_inj_agreement_auth_CP:
+  all-traces
+  "∀ CPID EMAID sess cc_pub #i.
+    (Commit_CP_Auth( CPID, EMAID, sess, cc_pub ) @ #i) ⇒
+    (((∃ #j.
+        ((Running_EV_Auth( EMAID, CPID, sess, cc_pub ) @ #j) ∧ (#j < #i)) ∧
+        (¬(∃ CPID2 EMAID2 #i2.
+            (Commit_CP_Auth( CPID2, EMAID2, sess, cc_pub ) @ #i2) ∧
+            (¬(#i2 = #i))))) ∨
+      (∃ event entity alg #kr.
+        ((KeyReveal( event, entity, alg ) @ #kr) ∧
+         (Honest( entity, alg ) @ #i)) ∧
+        (¬(∃ #kr2. (E_RevokedAlg( CPID, alg ) @ #kr2) ∧ (#kr2 < #i))))) ∨
+     (∃ cps event entity alg #h #kr.
+       ((((CC_Install_Backend( cps, cc_pub ) @ #h) ∧
+          (KeyReveal( event, entity, alg ) @ #kr)) ∧
+         (Honest( entity, alg ) @ #h)) ∧
+        (#kr < #h)) ∧
+       (¬(∃ #kr2. (E_RevokedAlg( cps, alg ) @ #kr2) ∧ (#kr2 < #h)))))"
+
+lemma auth_inj_agreement_meter_receipts_EMSP:
+  all-traces
+  "∀ EMSP EMAID meter_info cc_pub #i.
+    (Commit_EMSP_MeterData( EMSP, EMAID, meter_info, cc_pub ) @ #i) ⇒
+    ((∃ PCID CPID #j.
+       ((Running_EV_MeterData( PCID, CPID, meter_info ) @ #j) ∧ (#j < #i)) ∧
+       (¬(∃ EMSP2 EMAID2 #i2.
+           (Commit_EMSP_MeterData( EMSP2, EMAID2, meter_info, cc_pub ) @ #i2) ∧
+           (¬(#i2 = #i))))) ∨
+     (∃ event entity alg #kr.
+       ((KeyReveal( event, entity, alg ) @ #kr) ∧
+        (Honest( entity, alg ) @ #i)) ∧
+       (¬(∃ #kr2. (E_RevokedAlg( EMSP, alg ) @ #kr2) ∧ (#kr2 < #i)))))"
+
+lemma forward_secrecy_session_keys:
+  all-traces
+  "∀ cpid emaid sk #i #j.
+    ((SessionKey( cpid, emaid, sk ) @ #i) ∧ (K( sk ) @ #j)) ⇒
+    ((∃ event entity #kr. KeyReveal( event, entity, Kyber ) @ #kr) ∨
+     (∃ event entity alg #kr. (KeyReveal( event, entity, alg ) @ #kr) ∧ (#kr < #i)))"
+
+lemma replay_protection_auth:
+  all-traces
+  "∀ cpid emaid sess cc_pub #i1 #i2.
+    ((Commit_CP_Auth( cpid, emaid, sess, cc_pub ) @ #i1) ∧
+     (Commit_CP_Auth( cpid, emaid, sess, cc_pub ) @ #i2)) ⇒
+    (#i1 = #i2)"
+
+lemma non_repudiation_metering:
+  all-traces
+  "∀ emsp emaid meter_data cc_pub #i.
+    (Commit_EMSP_MeterData( emsp, emaid, meter_data, cc_pub ) @ #i) ⇒
+    ((∃ pcid cpid #j.
+       (Running_EV_MeterData( pcid, cpid, meter_data ) @ #j) ∧ (#j < #i)) ∨
+     (∃ event entity alg #kr.
+       (KeyReveal( event, entity, alg ) @ #kr) ∧ (Honest( cc_pub, alg ) @ #i)))"
+
+lemma timestamp_freshness_install:
+  all-traces
+  "∀ cps tev #i #j.
+    ((CPS_Install_Timestamp( cps, tev ) @ #i) ∧
+     (CPS_Install_Timestamp( cps, tev ) @ #j)) ⇒
+    (#i = #j)"
+
+lemma nonce_uniqueness_auth:
+  all-traces
+  "∀ cpid1 cpid2 emaid1 emaid2 sess1 sess2 cc_pub1 cc_pub2 #i #j.
+    (((Commit_CP_Auth( cpid1, emaid1, sess1, cc_pub1 ) @ #i) ∧
+      (Commit_CP_Auth( cpid2, emaid2, sess2, cc_pub2 ) @ #j)) ∧
+     (¬(#i = #j))) ⇒
+    (¬(sess1 = sess2))"
+
+lemma nonce_session_binding:
+  all-traces
+  "∀ pcid cpid sk #i #j.
+    (((SessionKey( pcid, cpid, sk ) @ #i) ∧
+      (SessionKey( pcid, cpid, sk ) @ #j)) ∧
+     (#i < #j)) ⇒
+    (#i = #j)"
+
+lemma privacy_session_unlinkability:
+  all-traces
+  "∀ pcid1 pcid2 cpid1 cpid2 sk1 sk2 #i #j.
+    ((((((SessionKey( pcid1, cpid1, sk1 ) @ #i) ∧ (EV_Session_Established( ) @ #i)) ∧
+       ((SessionKey( pcid2, cpid2, sk2 ) @ #j) ∧ (EV_Session_Established( ) @ #j))) ∧
+      (¬(#i = #j))) ∧
+     (¬(pcid1 = pcid2)))) ⇒
+    (¬(sk1 = sk2))"
+
+lemma auth_inj_agreement_auth_EV:
+  all-traces
+  "∀ EMAID CPID sess cc_pub #i.
+    (Commit_EV_Auth( EMAID, CPID, sess, cc_pub ) @ #i) ⇒
+    ((∃ #j.
+       ((Running_CP_Auth( CPID, EMAID, sess ) @ #j) ∧ (#j < #i)) ∧
+       (¬(∃ EMAID2 CPID2 #i2.
+           (Commit_EV_Auth( EMAID2, CPID2, sess, cc_pub ) @ #i2) ∧
+           (¬(#i2 = #i))))) ∨
+     (∃ event entity alg #kr.
+       (KeyReveal( event, entity, alg ) @ #kr) ∧ (Honest( entity, alg ) @ #i)))"
+
+lemma auth_inj_agreement_payment_EV:
+  all-traces
+  "∀ PCID CPID token txid #i #j.
+    (((Running_EV_Payment( PCID, CPID, token ) @ #i) ∧
+      (Commit_EV_Payment( PCID, CPID, txid ) @ #j)) ∧
+     (#i < #j)) ⇒
+    ((∃ emaid #k. (Commit_CP_Payment( CPID, emaid, txid ) @ #k) ∧ (#k < #j)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma auth_inj_agreement_payment_CP:
+  all-traces
+  "∀ CPID EMAID txid #i.
+    (Commit_CP_Payment( CPID, EMAID, txid ) @ #i) ⇒
+    ((∃ PCID token #j.
+       (Running_EV_Payment( PCID, CPID, token ) @ #j) ∧ (#j < #i)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma auth_inj_agreement_meter_EV:
+  all-traces
+  "∀ PCID CPID meter_data #i.
+    (Commit_EV_MeterReceipt( PCID, CPID, meter_data ) @ #i) ⇒
+    ((∃ emaid #j.
+       ((Commit_CP_MeterData( CPID, emaid, meter_data ) @ #j) ∧ (#j < #i)) ∧
+       (¬(∃ PCID2 CPID2 #i2. (Commit_EV_MeterReceipt( PCID2, CPID2, meter_data ) @ #i2) ∧ (¬(#i2 = #i))))) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma auth_inj_agreement_meter_CP:
+  all-traces
+  "∀ CPID EMAID meter_data #i.
+    (Commit_CP_MeterData( CPID, EMAID, meter_data ) @ #i) ⇒
+    ((∃ PCID #j.
+       (Running_EV_MeterData( PCID, CPID, meter_data ) @ #j) ∧ (#j < #i)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma correctness_mult_auth_single_install:
+  exists-trace
+  "∃ pcid cpid1 cpid2 sk1 sk2 #i1 #i2 #i3 #i4.
+    (((((((((EV_CertInstallRes( ) @ #i1) ∧
+            (SessionKey( pcid, cpid1, sk1 ) @ #i2)) ∧
+           (Session_Terminated( ) @ #i3)) ∧
+          (SessionKey( pcid, cpid2, sk2 ) @ #i4)) ∧
+         (#i1 < #i2)) ∧
+        (#i2 < #i3)) ∧
+       (#i3 < #i4)) ∧
+      (¬(cpid1 = cpid2))) ∧
+     (¬(sk1 = sk2))) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))"
+
+lemma correctness_discovery_before_install:
+  exists-trace
+  "(∃ #i1 #i2 #i3.
+    (((((EV_Verify_SECC_Cert( ) @ #i1) ∧
+        (EV_ServiceDetailsReq_Install( ) @ #i2)) ∧
+       (EV_CertInstallRes( ) @ #i3)) ∧
+      (#i1 < #i2)) ∧
+     (#i2 < #i3)) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))) ∧
+    (∀ event #o1 #o2. ((OnlyOnce_Correctness( event ) @ #o1) ∧ (OnlyOnce_Correctness( event ) @ #o2)) ⇒ (#o1 = #o2))"
+
+lemma correctness_emsp_receives_meter:
+  exists-trace
+  "(∃ emsp emaid meter cc_pub #i #j.
+    (((CP_Verify_MeteringReceipt( ) @ #i) ∧
+      (Commit_EMSP_MeterData( emsp, emaid, meter, cc_pub ) @ #j)) ∧
+     (#i < #j)) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))) ∧
+    (∀ event #o1 #o2. ((OnlyOnce_Correctness( event ) @ #o1) ∧ (OnlyOnce_Correctness( event ) @ #o2)) ⇒ (#o1 = #o2))"
+
+lemma secrecy_payment_data:
+  all-traces
+  "∀ pcid cpid sk token #i #j.
+    (((SessionKey( pcid, cpid, sk ) @ #i) ∧
+      (Running_EV_Payment( pcid, cpid, token ) @ #j)) ∧
+     (#i < #j)) ⇒
+    ((¬(∃ #k. K( token ) @ #k)) ∨
+     (∃ event entity alg #kr.
+       (KeyReveal( event, entity, alg ) @ #kr) ∧ (Honest( entity, alg ) @ #i)))"
+
+lemma integrity_transaction_id:
+  all-traces
+  "∀ cpid emaid txid #i.
+    (Commit_CP_Payment( cpid, emaid, txid ) @ #i) ⇒
+    (¬(∃ cpid2 emaid2 #j.
+        (Commit_CP_Payment( cpid2, emaid2, txid ) @ #j) ∧ (¬(#i = #j))))"
+
+lemma uniqueness_session_keys:
+  all-traces
+  "∀ cpid1 cpid2 emaid1 emaid2 sk #i #j.
+    (((SessionKey( cpid1, emaid1, sk ) @ #i) ∧ (CP_CPAuthResponse_M2( ) @ #i)) ∧
+     ((SessionKey( cpid2, emaid2, sk ) @ #j) ∧ (CP_CPAuthResponse_M2( ) @ #j))) ⇒
+    ((((cpid1 = cpid2) ∧ (emaid1 = emaid2)) ∧ (#i = #j)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma synchronization_algorithm_install:
+  all-traces
+  "∀ cps pcid cc_sig cc_kem #i.
+    (Commit_CPS_Install( cps, pcid, <cc_sig, cc_kem> ) @ #i) ⇒
+    ((∃ #j.
+       ((((Running_EV_Install( pcid, cps, <cc_sig, cc_kem> ) @ #j) ∧
+          (¬(∃ #k1. (E_RevokedAlg( cps, Dilithium ) @ #k1) ∧ (#k1 < #i)))) ∧
+         (¬(∃ #k2. (E_RevokedAlg( cps, Kyber ) @ #k2) ∧ (#k2 < #i)))) ∧
+        (¬(∃ #k3. (E_RevokedAlg( pcid, Dilithium ) @ #k3) ∧ (#k3 < #j)))) ∧
+       (¬(∃ #k4. (E_RevokedAlg( pcid, Kyber ) @ #k4) ∧ (#k4 < #j)))) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma authenticity_metering_signature:
+  all-traces
+  "∀ emsp emaid meter cc_pub #i.
+    (Commit_EMSP_MeterData( emsp, emaid, meter, cc_pub ) @ #i) ⇒
+    ((∃ pcid cpid #j #k.
+       ((Running_EV_MeterData( pcid, cpid, meter ) @ #j) ∧
+        (CC_Install_EV( pcid, cc_pub ) @ #k)) ∧ (#k < #j)) ∨
+     (∃ event entity alg #kr.
+       (KeyReveal( event, entity, alg ) @ #kr) ∧ (Honest( cc_pub, alg ) @ #i)))"
+
+lemma strong_secrecy_session_keys:
+  all-traces
+  "∀ cpid emaid sk #i.
+    ((SessionKey( cpid, emaid, sk ) @ #i) ∧
+     (¬(∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))) ⇒
+    (¬(∃ #j. K( sk ) @ #j))"
+
+lemma temporal_ordering_install_before_auth:
+  all-traces
+  "∀ pcid cpid sk #i.
+    ((SessionKey( pcid, cpid, sk ) @ #i) ∧ (EV_Session_Established( ) @ #i)) ⇒
+    (∃ #k. (EV_CertInstallRes( ) @ #k) ∧ (#k < #i))"
+
+lemma temporal_ordering_auth_before_payment:
+  all-traces
+  "∀ pcid cpid txid #j.
+    (Commit_EV_Payment( pcid, cpid, txid ) @ #j) ⇒
+    ((∃ #i. (MutualAuth_Complete( ) @ #i) ∧ (#i < #j)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma temporal_ordering_payment_before_metering:
+  all-traces
+  "∀ pcid cpid meter #j.
+    (Running_EV_MeterData( pcid, cpid, meter ) @ #j) ⇒
+    ((∃ #i. (Payment_Complete( ) @ #i) ∧ (#i < #j)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma correctness_registration:
+  exists-trace
+  "∃ pcid #i.
+    (EV_Register_Complete( pcid ) @ #i) ∧
+    (¬(∃ event entity alg #k. KeyReveal( event, entity, alg ) @ #k))"
+
+lemma auth_inj_agreement_registration:
+  all-traces
+  "∀ pcid #i.
+    (EV_Register_Complete( pcid ) @ #i) ⇒
+    ((∃ #j.
+       ((OEM_Register_Res( pcid ) @ #j) ∧ (#j < #i)) ∧
+       (¬(∃ pcid2 #i2.
+           (EV_Register_Complete( pcid2 ) @ #i2) ∧ (¬(#i2 = #i))))) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma privacy_pcid_confidentiality:
+  all-traces
+  "∀ pcid #i.
+    (EV_Register_Complete( pcid ) @ #i) ⇒
+    ((¬(∃ #j. K( pcid ) @ #j)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma security_revocation_enforcement:
+  all-traces
+  "∀ cps pcid cc_keys #i.
+    (Commit_CPS_Install( cps, pcid, cc_keys ) @ #i) ⇒
+    ((¬(∃ #j. (E_RevokedAlg( cps, Dilithium ) @ #j) ∧ (#j < #i))) ∧
+     (¬(∃ #k. (E_RevokedAlg( pcid, Dilithium ) @ #k) ∧ (#k < #i))))"
+
+lemma security_dilithium_verification:
+  all-traces
+  "∀ emsp emaid meter_data cc_pub #i.
+    (Commit_EMSP_MeterData( emsp, emaid, meter_data, cc_pub ) @ #i) ⇒
+    ((∃ #j. (PQC_Verify_Success( Dilithium ) @ #j) ∧ (#j < #i)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma forward_secrecy_payment:
+  all-traces
+  "∀ pcid cpid token #i #j.
+    ((Running_EV_Payment( pcid, cpid, token ) @ #i) ∧ (K( token ) @ #j)) ⇒
+    ((∃ event entity #kr. KeyReveal( event, entity, Kyber ) @ #kr) ∨
+     (∃ event entity alg #kr. (KeyReveal( event, entity, alg ) @ #kr) ∧ (#kr < #i)))"
+
+lemma uniqueness_session_id_guarantee:
+  all-traces
+  "∀ cpid1 cpid2 sid #i #j.
+    ((CP_SessionSetupRes( cpid1, sid ) @ #i) ∧ (CP_SessionSetupRes( cpid2, sid ) @ #j)) ⇒
+    (#i = #j)"
+
+lemma freshness_timestamp_install:
+  all-traces
+  "∀ cps pcid cc_keys #i #j.
+    ((Commit_CPS_Install( cps, pcid, cc_keys ) @ #i) ∧
+     (Commit_CPS_Install( cps, pcid, cc_keys ) @ #j)) ⇒
+    (#i = #j)"
+
+lemma source_origin_payment_receipt:
+  all-traces
+  "∀ pcid cpid txid #i.
+    (Commit_EV_Payment( pcid, cpid, txid ) @ #i) ⇒
+    ((∃ emaid #j. (Commit_CP_Payment( cpid, emaid, txid ) @ #j) ∧ (#j < #i)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma source_origin_contract_cert:
+  all-traces
+  "∀ pcid cps emsp cc_algs cc_sig cc_kem #i.
+    (Commit_EV_Install( pcid, cps, <emsp, cc_algs, cc_sig, cc_kem> ) @ #i) ⇒
+    ((∃ #j. (Commit_CPS_Install( cps, pcid, <cc_sig, cc_kem> ) @ #j) ∧ (#j < #i)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+
+lemma authorization_before_power_delivery:
+  all-traces
+  "∀ CPID EMAID txid #i.
+    (CP_PowerDelivery_Start( CPID, EMAID, txid ) @ #i) ⇒
+    (∃ sess cc_pub #j #k.
+      (((Commit_CP_Auth( CPID, EMAID, sess, cc_pub ) @ #j) ∧
+        (Commit_CP_Payment( CPID, EMAID, txid ) @ #k)) ∧
+       (#j < #k)) ∧
+      (#k < #i))"
+
+lemma auth_agreement_power_delivery:
+  all-traces
+  "∀ CPID EMAID txid #i.
+    (CP_PowerDelivery_Start( CPID, EMAID, txid ) @ #i) ⇒
+    ((∃ PCID #j. (Running_EV_PowerDelivery( PCID, CPID, txid ) @ #j) ∧ (#j < #i)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma correctness_iso_session:
+  exists-trace
+  "∃ #i1 #i2 #i3 #i4 #i5 #i6 #i7 #i8 #i9 #i10.
+    ((((((((((SupportedAppProtocolReq( ) @ #i1) ∧ (EV_SessionSetupReq( ) @ #i2)) ∧
+           (EV_Verify_SECC_Cert( ) @ #i3)) ∧ (MutualAuth_Complete( ) @ #i4)) ∧
+         (Payment_Complete( ) @ #i5)) ∧ (EV_PowerDeliveryRes( ) @ #i6)) ∧
+       (CP_Verify_MeteringReceipt( ) @ #i7)) ∧ (EMSP_Process_MeterData( ) @ #i8)) ∧
+     (Session_Terminated( ) @ #i9)) ∧ (EV_CertInstallRes( ) @ #i10)) ∧
+    (((((((((#i1 < #i2) ∧ (#i2 < #i3)) ∧ (#i10 < #i3)) ∧ (#i3 < #i4)) ∧ (#i4 < #i5)) ∧
+        (#i5 < #i6)) ∧ (#i6 < #i7)) ∧ (#i7 < #i8)) ∧ (#i8 < #i9)) ∧
+    (¬(∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr)) ∧
+    (∀ event #o1 #o2. ((OnlyOnce_Correctness( event ) @ #o1) ∧ (OnlyOnce_Correctness( event ) @ #o2)) ⇒ (#o1 = #o2))"
+
+
+lemma privacy_emaid_confidentiality:
+  all-traces
+  "∀ pcid emaid #i.
+    (Secret_EMAID( pcid, emaid ) @ #i) ⇒
+    ((¬(∃ #j. K( emaid ) @ #j)) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma replay_protection_metering_CP:
+  all-traces
+  "∀ cpid emaid meter #i #j.
+    ((Commit_CP_MeterData( cpid, emaid, meter ) @ #i) ∧
+     (Commit_CP_MeterData( cpid, emaid, meter ) @ #j)) ⇒
+    (#i = #j)"
+
+lemma transplant_resistance_payment:
+  all-traces
+  "∀ pcid1 pcid2 cpid1 cpid2 txid #i #j.
+    ((Commit_EV_Payment( pcid1, cpid1, txid ) @ #i) ∧
+     (Commit_EV_Payment( pcid2, cpid2, txid ) @ #j)) ⇒
+    ((#i = #j) ∨
+     (∃ event entity alg #kr. KeyReveal( event, entity, alg ) @ #kr))"
+
+lemma security_contract_revocation:
+  all-traces
+  "∀ cpid cc_pub #i.
+    (CP_Accept_Contract( cpid, cc_pub ) @ #i) ⇒
+    (¬(∃ #r. (ContractRevoked( cc_pub ) @ #r) ∧ (#r < #i)))"
+
+lemma security_secc_revocation:
+  all-traces
+  "∀ pcid cpid #i.
+    (EV_Accept_SECC( pcid, cpid ) @ #i) ⇒
+    (¬(∃ #r. (SECCRevoked( cpid ) @ #r) ∧ (#r < #i)))"
+
+lemma security_revocation_enforcement_auth:
+  all-traces
+  "∀ cpid emaid sess cc_pub #i.
+    (Commit_CP_Auth( cpid, emaid, sess, cc_pub ) @ #i) ⇒
+    (¬(∃ alg #r. (E_RevokedAlg( cpid, alg ) @ #r) ∧ (#r < #i)))"
+
+end

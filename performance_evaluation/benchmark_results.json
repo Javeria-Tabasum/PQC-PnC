@@ -1,0 +1,468 @@
+{
+  "symmetric": {
+    "HASH_SHA256": {
+      "median_ms": 0.00127,
+      "mean_ms": 0.001475,
+      "p95_ms": 0.002198,
+      "std_ms": 0.002575,
+      "ci95_ms": 7.1e-05,
+      "n_trials": 5000
+    },
+    "HKDF": {
+      "median_ms": 0.008419,
+      "mean_ms": 0.014164,
+      "p95_ms": 0.016616,
+      "std_ms": 0.095008,
+      "ci95_ms": 0.002633,
+      "n_trials": 5000
+    },
+    "DERIVE_SESSION_KEY": {
+      "median_ms": 0.008419,
+      "mean_ms": 0.014164,
+      "p95_ms": 0.016616,
+      "std_ms": 0.095008,
+      "ci95_ms": 0.002633,
+      "n_trials": 5000
+    },
+    "AEAD_Encrypt": {
+      "median_ms": 0.001514,
+      "mean_ms": 0.002074,
+      "p95_ms": 0.002014,
+      "std_ms": 0.027573,
+      "ci95_ms": 0.000764,
+      "n_trials": 5000
+    },
+    "AEAD_Decrypt": {
+      "median_ms": 0.001024,
+      "mean_ms": 0.001316,
+      "p95_ms": 0.001883,
+      "std_ms": 0.00478,
+      "ci95_ms": 0.000132,
+      "n_trials": 5000
+    },
+    "NONCE_GEN": {
+      "median_ms": 0.000346,
+      "mean_ms": 0.000496,
+      "p95_ms": 0.000633,
+      "std_ms": 0.00113,
+      "ci95_ms": 3.1e-05,
+      "n_trials": 5000
+    },
+    "TIMESTAMP": {
+      "median_ms": 0.000188,
+      "mean_ms": 0.000203,
+      "p95_ms": 0.000218,
+      "std_ms": 0.000135,
+      "ci95_ms": 4e-06,
+      "n_trials": 5000
+    },
+    "CONCATENATE": {
+      "median_ms": 0.000159,
+      "mean_ms": 0.000215,
+      "p95_ms": 0.000279,
+      "std_ms": 0.001064,
+      "ci95_ms": 2.9e-05,
+      "n_trials": 5000
+    }
+  },
+  "signatures": {
+    "Dilithium2": {
+      "KeyGen": {
+        "median_ms": 0.044599,
+        "mean_ms": 0.061692,
+        "p95_ms": 0.10239,
+        "std_ms": 0.143035,
+        "ci95_ms": 0.007929,
+        "n_trials": 1250
+      },
+      "Sign": {
+        "median_ms": 0.121127,
+        "mean_ms": 0.162595,
+        "p95_ms": 0.352711,
+        "std_ms": 0.230314,
+        "ci95_ms": 0.006384,
+        "n_trials": 5000
+      },
+      "Verify": {
+        "median_ms": 0.045621,
+        "mean_ms": 0.131963,
+        "p95_ms": 0.110397,
+        "std_ms": 0.733723,
+        "ci95_ms": 0.020338,
+        "n_trials": 5000
+      },
+      "pk_bytes": 1312,
+      "sk_bytes": 2560,
+      "sig_bytes": 2420,
+      "type": "PQC"
+    }
+  },
+  "kem": {
+    "Kyber512": {
+      "KeyGen": {
+        "median_ms": 0.015809,
+        "mean_ms": 0.021098,
+        "p95_ms": 0.034694,
+        "std_ms": 0.049414,
+        "ci95_ms": 0.002739,
+        "n_trials": 1250
+      },
+      "Encap": {
+        "median_ms": 0.019928,
+        "mean_ms": 0.025857,
+        "p95_ms": 0.038872,
+        "std_ms": 0.086795,
+        "ci95_ms": 0.002406,
+        "n_trials": 5000
+      },
+      "Decap": {
+        "median_ms": 0.019812,
+        "mean_ms": 0.027881,
+        "p95_ms": 0.040957,
+        "std_ms": 0.094927,
+        "ci95_ms": 0.002631,
+        "n_trials": 5000
+      },
+      "pk_bytes": 800,
+      "sk_bytes": 1632,
+      "ct_bytes": 768,
+      "ss_bytes": 32,
+      "type": "PQC"
+    }
+  },
+  "scheme_computation_cost": {
+    "EV": {
+      "rows": [
+        {
+          "operation": "SIG_Verify",
+          "description": "Signature Verify (ML-DSA-44)",
+          "count": 3,
+          "per_op_ms": 0.045621,
+          "total_contrib_ms": 0.136863
+        },
+        {
+          "operation": "HASH_SHA256",
+          "description": "SHA-256 Hash (transcript)",
+          "count": 7,
+          "per_op_ms": 0.00127,
+          "total_contrib_ms": 0.00889
+        },
+        {
+          "operation": "TIMESTAMP",
+          "description": "Timestamp Read (os.time)",
+          "count": 6,
+          "per_op_ms": 0.000188,
+          "total_contrib_ms": 0.001128
+        },
+        {
+          "operation": "NONCE_GEN",
+          "description": "Nonce Generation (32-byte random)",
+          "count": 1,
+          "per_op_ms": 0.000346,
+          "total_contrib_ms": 0.000346
+        },
+        {
+          "operation": "KEM_Encap",
+          "description": "KEM Encapsulation (ML-KEM-512)",
+          "count": 1,
+          "per_op_ms": 0.019928,
+          "total_contrib_ms": 0.019928
+        },
+        {
+          "operation": "AEAD_Encrypt",
+          "description": "AES-256-GCM Encrypt (P5 payment)",
+          "count": 4,
+          "per_op_ms": 0.001514,
+          "total_contrib_ms": 0.006056
+        },
+        {
+          "operation": "SIG_Sign",
+          "description": "Signature Sign (ML-DSA-44)",
+          "count": 2,
+          "per_op_ms": 0.121127,
+          "total_contrib_ms": 0.242254
+        },
+        {
+          "operation": "KEM_Decap",
+          "description": "KEM Decapsulation (ML-KEM-512)",
+          "count": 1,
+          "per_op_ms": 0.019812,
+          "total_contrib_ms": 0.019812
+        },
+        {
+          "operation": "AEAD_Decrypt",
+          "description": "AES-256-GCM Decrypt (P5 payment)",
+          "count": 3,
+          "per_op_ms": 0.001024,
+          "total_contrib_ms": 0.003072
+        },
+        {
+          "operation": "HKDF_SHA256",
+          "description": "",
+          "count": 1,
+          "per_op_ms": 0.008419,
+          "total_contrib_ms": 0.008419
+        }
+      ],
+      "T_EV_ms": 0.446768
+    },
+    "CP": {
+      "rows": [
+        {
+          "operation": "TIMESTAMP",
+          "description": "Timestamp Read (os.time)",
+          "count": 5,
+          "per_op_ms": 0.000188,
+          "total_contrib_ms": 0.00094
+        },
+        {
+          "operation": "KEM_Decap",
+          "description": "KEM Decapsulation (ML-KEM-512)",
+          "count": 1,
+          "per_op_ms": 0.019812,
+          "total_contrib_ms": 0.019812
+        },
+        {
+          "operation": "AEAD_Decrypt",
+          "description": "AES-256-GCM Decrypt (P5 payment)",
+          "count": 3,
+          "per_op_ms": 0.001024,
+          "total_contrib_ms": 0.003072
+        },
+        {
+          "operation": "SIG_Verify",
+          "description": "Signature Verify (ML-DSA-44)",
+          "count": 3,
+          "per_op_ms": 0.045621,
+          "total_contrib_ms": 0.136863
+        },
+        {
+          "operation": "HASH_SHA256",
+          "description": "SHA-256 Hash (transcript)",
+          "count": 6,
+          "per_op_ms": 0.00127,
+          "total_contrib_ms": 0.00762
+        },
+        {
+          "operation": "NONCE_GEN",
+          "description": "Nonce Generation (32-byte random)",
+          "count": 1,
+          "per_op_ms": 0.000346,
+          "total_contrib_ms": 0.000346
+        },
+        {
+          "operation": "KEM_Encap",
+          "description": "KEM Encapsulation (ML-KEM-512)",
+          "count": 1,
+          "per_op_ms": 0.019928,
+          "total_contrib_ms": 0.019928
+        },
+        {
+          "operation": "AEAD_Encrypt",
+          "description": "AES-256-GCM Encrypt (P5 payment)",
+          "count": 3,
+          "per_op_ms": 0.001514,
+          "total_contrib_ms": 0.004542
+        },
+        {
+          "operation": "SIG_Sign",
+          "description": "Signature Sign (ML-DSA-44)",
+          "count": 1,
+          "per_op_ms": 0.121127,
+          "total_contrib_ms": 0.121127
+        },
+        {
+          "operation": "HKDF_SHA256",
+          "description": "",
+          "count": 1,
+          "per_op_ms": 0.008419,
+          "total_contrib_ms": 0.008419
+        }
+      ],
+      "T_CP_ms": 0.322669
+    },
+    "T_total_ms": 0.769437,
+    "traced_counts": {
+      "P1": {
+        "ev": {
+          "SIG_Sign": 2
+        },
+        "cp": {
+          "SIG_Verify": 2
+        }
+      },
+      "P2": {
+        "ev": {
+          "SIG_Verify": 1,
+          "HASH_SHA256": 1,
+          "TIMESTAMP": 1
+        },
+        "cp": {
+          "TIMESTAMP": 1
+        }
+      },
+      "P3": {
+        "ev": {
+          "SIG_Sign": 2,
+          "HASH_SHA256": 4,
+          "SIG_Verify": 2
+        },
+        "cp": {
+          "SIG_Verify": 3,
+          "HASH_SHA256": 5,
+          "SIG_Sign": 2
+        }
+      },
+      "P4": {
+        "ev": {
+          "HASH_SHA256": 4,
+          "NONCE_GEN": 1,
+          "TIMESTAMP": 2,
+          "KEM_Encap": 1,
+          "AEAD_Encrypt": 2,
+          "SIG_Sign": 1,
+          "KEM_Decap": 1,
+          "AEAD_Decrypt": 1,
+          "SIG_Verify": 2,
+          "HKDF_SHA256": 1
+        },
+        "cp": {
+          "KEM_Decap": 1,
+          "AEAD_Decrypt": 1,
+          "TIMESTAMP": 2,
+          "SIG_Verify": 2,
+          "HASH_SHA256": 4,
+          "NONCE_GEN": 1,
+          "KEM_Encap": 1,
+          "AEAD_Encrypt": 1,
+          "SIG_Sign": 1,
+          "HKDF_SHA256": 1
+        }
+      },
+      "P5": {
+        "ev": {
+          "TIMESTAMP": 2,
+          "HASH_SHA256": 1,
+          "AEAD_Encrypt": 1,
+          "AEAD_Decrypt": 1
+        },
+        "cp": {
+          "AEAD_Decrypt": 1,
+          "TIMESTAMP": 1,
+          "HASH_SHA256": 1,
+          "AEAD_Encrypt": 1
+        }
+      },
+      "P6": {
+        "ev": {
+          "HASH_SHA256": 1,
+          "SIG_Sign": 1,
+          "AEAD_Encrypt": 1,
+          "TIMESTAMP": 1,
+          "AEAD_Decrypt": 1
+        },
+        "cp": {
+          "AEAD_Decrypt": 1,
+          "HASH_SHA256": 1,
+          "SIG_Verify": 1,
+          "AEAD_Encrypt": 1,
+          "TIMESTAMP": 1
+        }
+      }
+    }
+  },
+  "phase_operations": {
+    "P1": {
+      "ev": {
+        "SIG_Sign": 2
+      },
+      "cp": {
+        "SIG_Verify": 2
+      }
+    },
+    "P2": {
+      "ev": {
+        "SIG_Verify": 1,
+        "HASH_SHA256": 1,
+        "TIMESTAMP": 1
+      },
+      "cp": {
+        "TIMESTAMP": 1
+      }
+    },
+    "P3": {
+      "ev": {
+        "SIG_Sign": 2,
+        "HASH_SHA256": 4,
+        "SIG_Verify": 2
+      },
+      "cp": {
+        "SIG_Verify": 3,
+        "HASH_SHA256": 5,
+        "SIG_Sign": 2
+      }
+    },
+    "P4": {
+      "ev": {
+        "HASH_SHA256": 4,
+        "NONCE_GEN": 1,
+        "TIMESTAMP": 2,
+        "KEM_Encap": 1,
+        "AEAD_Encrypt": 2,
+        "SIG_Sign": 1,
+        "KEM_Decap": 1,
+        "AEAD_Decrypt": 1,
+        "SIG_Verify": 2,
+        "HKDF_SHA256": 1
+      },
+      "cp": {
+        "KEM_Decap": 1,
+        "AEAD_Decrypt": 1,
+        "TIMESTAMP": 2,
+        "SIG_Verify": 2,
+        "HASH_SHA256": 4,
+        "NONCE_GEN": 1,
+        "KEM_Encap": 1,
+        "AEAD_Encrypt": 1,
+        "SIG_Sign": 1,
+        "HKDF_SHA256": 1
+      }
+    },
+    "P5": {
+      "ev": {
+        "TIMESTAMP": 2,
+        "HASH_SHA256": 1,
+        "AEAD_Encrypt": 1,
+        "AEAD_Decrypt": 1
+      },
+      "cp": {
+        "AEAD_Decrypt": 1,
+        "TIMESTAMP": 1,
+        "HASH_SHA256": 1,
+        "AEAD_Encrypt": 1
+      }
+    },
+    "P6": {
+      "ev": {
+        "HASH_SHA256": 1,
+        "SIG_Sign": 1,
+        "AEAD_Encrypt": 1,
+        "TIMESTAMP": 1,
+        "AEAD_Decrypt": 1
+      },
+      "cp": {
+        "AEAD_Decrypt": 1,
+        "HASH_SHA256": 1,
+        "SIG_Verify": 1,
+        "AEAD_Encrypt": 1,
+        "TIMESTAMP": 1
+      }
+    }
+  },
+  "setup_cost": {
+    "SIG_KeyGen_ms": 0.044599,
+    "KEM_KeyGen_ms": 0.015809,
+    "total_setup_ms": 0.060408,
+    "note": "One-time per-device provisioning cost; excluded from online T_EV/T_CP"
+  }
+}

@@ -1,0 +1,28 @@
+# PQC-PnC Performance Evaluation — Python Dependencies
+#
+# SETUP INSTRUCTIONS:
+# 1. Install liboqs system library first:
+#    git clone https://github.com/open-quantum-safe/liboqs.git
+#    cd liboqs && cmake -DCMAKE_INSTALL_PREFIX=/usr/local . && make -j4 && sudo make install
+#
+# 2. Install Python packages:
+#    pip install -r requirements.txt
+#
+# 3. Run the evaluation:
+#    cd performance_evaluation/
+#    python3 run_all.py
+
+# Core PQC library (requires liboqs C library installed system-wide)
+oqs>=0.10.0
+
+# Cryptographic primitives
+cryptography>=42.0.0
+
+# Numerical and statistical analysis
+numpy>=1.26.0
+
+# Chart generation
+matplotlib>=3.8.0
+
+# PDF reporting (optional — for report generation utilities)
+pymupdf>=1.24.0

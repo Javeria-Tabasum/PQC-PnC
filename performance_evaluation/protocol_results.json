@@ -1,0 +1,364 @@
+{
+  "sig_alg": "ML-DSA-44",
+  "kem_alg": "ML-KEM-512",
+  "warmup": 50,
+  "sessions": 500,
+  "phases": {
+    "P1": {
+      "ev_latency": {
+        "median_ms": 0.5033,
+        "mean_ms": 0.5468,
+        "p95_ms": 0.9001,
+        "std_ms": 0.2753,
+        "ci95_ms": 0.0241,
+        "n_sessions": 500
+      },
+      "cp_latency": {
+        "median_ms": 0.1462,
+        "mean_ms": 0.1621,
+        "p95_ms": 0.269,
+        "std_ms": 0.055,
+        "ci95_ms": 0.0048,
+        "n_sessions": 500
+      },
+      "total_latency": {
+        "median_ms": 0.6601,
+        "mean_ms": 0.7089,
+        "p95_ms": 1.1173,
+        "std_ms": 0.2954,
+        "ci95_ms": 0.0259,
+        "n_sessions": 500
+      },
+      "comm_bytes": {
+        "median_ms": 10732.0,
+        "mean_ms": 10732,
+        "p95_ms": 10732,
+        "std_ms": 0.0,
+        "ci95_ms": 0.0,
+        "n_sessions": 500
+      }
+    },
+    "P2": {
+      "ev_latency": {
+        "median_ms": 0.0787,
+        "mean_ms": 0.0884,
+        "p95_ms": 0.1531,
+        "std_ms": 0.0344,
+        "ci95_ms": 0.003,
+        "n_sessions": 500
+      },
+      "cp_latency": {
+        "median_ms": 0.0,
+        "mean_ms": 0.0,
+        "p95_ms": 0.0,
+        "std_ms": 0.0,
+        "ci95_ms": 0.0,
+        "n_sessions": 500
+      },
+      "total_latency": {
+        "median_ms": 0.0787,
+        "mean_ms": 0.0884,
+        "p95_ms": 0.1531,
+        "std_ms": 0.0344,
+        "ci95_ms": 0.003,
+        "n_sessions": 500
+      },
+      "comm_bytes": {
+        "median_ms": 5860.0,
+        "mean_ms": 5860,
+        "p95_ms": 5860,
+        "std_ms": 0.0,
+        "ci95_ms": 0.0,
+        "n_sessions": 500
+      }
+    },
+    "P3": {
+      "ev_latency": {
+        "median_ms": 0.5235,
+        "mean_ms": 0.5739,
+        "p95_ms": 0.9429,
+        "std_ms": 0.2004,
+        "ci95_ms": 0.0176,
+        "n_sessions": 500
+      },
+      "cp_latency": {
+        "median_ms": 0.5774,
+        "mean_ms": 0.6461,
+        "p95_ms": 0.9993,
+        "std_ms": 0.4433,
+        "ci95_ms": 0.0389,
+        "n_sessions": 500
+      },
+      "total_latency": {
+        "median_ms": 1.1312,
+        "mean_ms": 1.22,
+        "p95_ms": 1.81,
+        "std_ms": 0.5181,
+        "ci95_ms": 0.0454,
+        "n_sessions": 500
+      },
+      "comm_bytes": {
+        "median_ms": 13136.0,
+        "mean_ms": 13136,
+        "p95_ms": 13136,
+        "std_ms": 0.0,
+        "ci95_ms": 0.0,
+        "n_sessions": 500
+      }
+    },
+    "P4": {
+      "ev_latency": {
+        "median_ms": 0.551,
+        "mean_ms": 0.6157,
+        "p95_ms": 0.9424,
+        "std_ms": 0.3451,
+        "ci95_ms": 0.0302,
+        "n_sessions": 500
+      },
+      "cp_latency": {
+        "median_ms": 0.5313,
+        "mean_ms": 0.569,
+        "p95_ms": 0.9012,
+        "std_ms": 0.1885,
+        "ci95_ms": 0.0165,
+        "n_sessions": 500
+      },
+      "total_latency": {
+        "median_ms": 1.0918,
+        "mean_ms": 1.1846,
+        "p95_ms": 1.848,
+        "std_ms": 0.4318,
+        "ci95_ms": 0.0378,
+        "n_sessions": 500
+      },
+      "comm_bytes": {
+        "median_ms": 10374.0,
+        "mean_ms": 10374,
+        "p95_ms": 10374,
+        "std_ms": 0.0,
+        "ci95_ms": 0.0,
+        "n_sessions": 500
+      }
+    },
+    "P5": {
+      "ev_latency": {
+        "median_ms": 0.0206,
+        "mean_ms": 0.0236,
+        "p95_ms": 0.0381,
+        "std_ms": 0.0168,
+        "ci95_ms": 0.0015,
+        "n_sessions": 500
+      },
+      "cp_latency": {
+        "median_ms": 0.016,
+        "mean_ms": 0.0268,
+        "p95_ms": 0.0288,
+        "std_ms": 0.1928,
+        "ci95_ms": 0.0169,
+        "n_sessions": 500
+      },
+      "total_latency": {
+        "median_ms": 0.0365,
+        "mean_ms": 0.0504,
+        "p95_ms": 0.0696,
+        "std_ms": 0.1942,
+        "ci95_ms": 0.017,
+        "n_sessions": 500
+      },
+      "comm_bytes": {
+        "median_ms": 174.0,
+        "mean_ms": 174,
+        "p95_ms": 174,
+        "std_ms": 0.0,
+        "ci95_ms": 0.0,
+        "n_sessions": 500
+      }
+    },
+    "P6": {
+      "ev_latency": {
+        "median_ms": 0.1863,
+        "mean_ms": 0.2205,
+        "p95_ms": 0.4568,
+        "std_ms": 0.1231,
+        "ci95_ms": 0.0108,
+        "n_sessions": 500
+      },
+      "cp_latency": {
+        "median_ms": 0.0948,
+        "mean_ms": 0.1067,
+        "p95_ms": 0.1754,
+        "std_ms": 0.0393,
+        "ci95_ms": 0.0034,
+        "n_sessions": 500
+      },
+      "total_latency": {
+        "median_ms": 0.2939,
+        "mean_ms": 0.3271,
+        "p95_ms": 0.6174,
+        "std_ms": 0.1424,
+        "ci95_ms": 0.0125,
+        "n_sessions": 500
+      },
+      "comm_bytes": {
+        "median_ms": 2521.0,
+        "mean_ms": 2521,
+        "p95_ms": 2521,
+        "std_ms": 0.0,
+        "ci95_ms": 0.0,
+        "n_sessions": 500
+      }
+    },
+    "_online_ev": {
+      "median_ms": 0.8944,
+      "mean_ms": 0.9482,
+      "p95_ms": 1.4092,
+      "std_ms": 0.389,
+      "ci95_ms": 0.0341,
+      "n_sessions": 500
+    },
+    "_online_cp": {
+      "median_ms": 0.652,
+      "mean_ms": 0.7024,
+      "p95_ms": 1.06,
+      "std_ms": 0.2852,
+      "ci95_ms": 0.025,
+      "n_sessions": 500
+    },
+    "_lifecycle_ev": {
+      "median_ms": 1.9455,
+      "mean_ms": 2.0688,
+      "p95_ms": 2.9967,
+      "std_ms": 0.5928,
+      "ci95_ms": 0.052,
+      "n_sessions": 500
+    },
+    "_lifecycle_cp": {
+      "median_ms": 1.411,
+      "mean_ms": 1.5106,
+      "p95_ms": 2.1851,
+      "std_ms": 0.5843,
+      "ci95_ms": 0.0512,
+      "n_sessions": 500
+    }
+  },
+  "dynamic_counts": {
+    "P1": {
+      "ev": {
+        "SIG_Sign": 2
+      },
+      "cp": {
+        "SIG_Verify": 2
+      }
+    },
+    "P2": {
+      "ev": {
+        "SIG_Verify": 1,
+        "HASH_SHA256": 1,
+        "TIMESTAMP": 1
+      },
+      "cp": {
+        "TIMESTAMP": 1
+      }
+    },
+    "P3": {
+      "ev": {
+        "SIG_Sign": 2,
+        "HASH_SHA256": 4,
+        "SIG_Verify": 2
+      },
+      "cp": {
+        "SIG_Verify": 3,
+        "HASH_SHA256": 5,
+        "SIG_Sign": 2
+      }
+    },
+    "P4": {
+      "ev": {
+        "HASH_SHA256": 4,
+        "NONCE_GEN": 1,
+        "TIMESTAMP": 2,
+        "KEM_Encap": 1,
+        "AEAD_Encrypt": 2,
+        "SIG_Sign": 1,
+        "KEM_Decap": 1,
+        "AEAD_Decrypt": 1,
+        "SIG_Verify": 2,
+        "HKDF_SHA256": 1
+      },
+      "cp": {
+        "KEM_Decap": 1,
+        "AEAD_Decrypt": 1,
+        "TIMESTAMP": 2,
+        "SIG_Verify": 2,
+        "HASH_SHA256": 4,
+        "NONCE_GEN": 1,
+        "KEM_Encap": 1,
+        "AEAD_Encrypt": 1,
+        "SIG_Sign": 1,
+        "HKDF_SHA256": 1
+      }
+    },
+    "P5": {
+      "ev": {
+        "TIMESTAMP": 2,
+        "HASH_SHA256": 1,
+        "AEAD_Encrypt": 1,
+        "AEAD_Decrypt": 1
+      },
+      "cp": {
+        "AEAD_Decrypt": 1,
+        "TIMESTAMP": 1,
+        "HASH_SHA256": 1,
+        "AEAD_Encrypt": 1
+      }
+    },
+    "P6": {
+      "ev": {
+        "HASH_SHA256": 1,
+        "SIG_Sign": 1,
+        "AEAD_Encrypt": 1,
+        "TIMESTAMP": 1,
+        "AEAD_Decrypt": 1
+      },
+      "cp": {
+        "AEAD_Decrypt": 1,
+        "HASH_SHA256": 1,
+        "SIG_Verify": 1,
+        "AEAD_Encrypt": 1,
+        "TIMESTAMP": 1
+      }
+    }
+  },
+  "peak_rss_kb": 32480,
+  "comm_overhead": {
+    "per_session_crypto_only_B": 18929,
+    "cert_overhead_B": 12732,
+    "per_session_with_certs_B": 31661,
+    "nist_sizes": {
+      "pk_sig": 1312,
+      "sig_b": 2420,
+      "pk_kem": 800,
+      "ct_kem": 768
+    },
+    "breakdown": {
+      "P2": 5860,
+      "P4_M1": 7020,
+      "P4_M2": 3320,
+      "P4_ACK": 34,
+      "P5": 174,
+      "P6": 2521,
+      "annotation": {
+        "P2": "SECC cert bundle: 2\u00d7sig_pk + kem_pk + sig + framing",
+        "P4_M1": "KEM^ai.Enc(H_ID_EV||n_ev||T||cc_cert) + Sig_EV + CC_sig_pk",
+        "P4_M2": "KEM^ai.Enc(H_ID_CP||n_ev_echo||n_cp||T) + Sig_CP (SECC pk already sent in P2)",
+        "P4_ACK": "Sym.Enc(SK, AuthOK)",
+        "P5": "Sym.Enc(SK, pay_payload) + Sym.Enc(SK, pay_resp)",
+        "P6": "Sym.Enc(SK, meter_data||sig_meter) + Sym.Enc(SK, ReceiptOK)"
+      }
+    }
+  },
+  "online_latency_ev_ms": 0.8944,
+  "online_latency_cp_ms": 0.652,
+  "lifecycle_latency_ev_ms": 1.9455,
+  "lifecycle_latency_cp_ms": 1.411
+}
